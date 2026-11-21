@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F6F9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Cleanbot</title>
+<style>
+:root{
+  --bg:#F4F6F9; --card:#FFFFFF; --text:#1B1F27; --sub:#7A8494; --line:#E6EAF0;
+  --blue:#2F6BFF; --blue-2:#E8EFFF; --green:#1FAE7A; --green-2:#E3F6EE; --amber:#FF9F1A; --amber-2:#FFF3E0; --red:#F0443A; --red-2:#FDECEB;
+  --floor:#D9E5FF; --wall:#4A5468; --unknown:#EEF1F6;
+  --sb:env(safe-area-inset-bottom,0px); --st:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;font-size:15px;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:12px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- home ---------- */
+.home{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:calc(10px + var(--st)) 16px calc(118px + var(--sb))}
+.bar{display:flex;align-items:center;gap:8px;height:48px}
+.title{flex:1;min-width:0}
+.title b{display:block;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.online{font-size:12.5px;color:var(--sub);display:flex;align-items:center;gap:6px}
+.online i{width:7px;height:7px;border-radius:50%;background:#B8C0CC}
+.online.ok i{background:var(--green)}
+.icon-btn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card);box-shadow:0 1px 3px #1b1f2714}
+.estop{width:auto;padding:0 14px;border-radius:21px;background:var(--red);color:#fff;font-weight:700;font-size:14px;gap:6px;display:flex;align-items:center}
+.estop svg{width:18px;height:18px}
+
+.hero{display:flex;align-items:flex-end;justify-content:space-between;margin:10px 2px 12px;gap:10px}
+.hero h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
+.hero p{margin:3px 0 0;color:var(--sub);font-size:14px}
+.badge{font-size:12.5px;font-weight:600;padding:5px 10px;border-radius:20px;background:var(--blue-2);color:var(--blue);white-space:nowrap}
+.badge.cleaning{background:var(--green-2);color:var(--green)}
+.badge.paused,.badge.going_home{background:var(--amber-2);color:#B26A00}
+.badge.stopped,.badge.offline{background:var(--red-2);color:var(--red)}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-radius:18px;padding:12px 4px;box-shadow:0 1px 3px #1b1f270d}
+.stat{text-align:center;border-left:1px solid var(--line)}
+.stat:first-child{border-left:0}
+.stat b{display:block;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat b small{font-size:12px;font-weight:600;margin-left:2px}
+.stat span{font-size:12px;color:var(--sub)}
+
+.mapcard{position:relative;margin-top:12px;border-radius:22px;overflow:hidden;background:var(--unknown);flex:1;min-height:300px;max-height:58vh;box-shadow:0 1px 3px #1b1f270d}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.map-tag{position:absolute;left:12px;top:12px;background:#ffffffe6;border-radius:14px;padding:6px 10px;font-size:12.5px;color:var(--sub);max-width:62%}
+.cam-thumb{position:absolute;right:12px;top:12px;width:104px;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#1d2433;border:2px solid #fff;box-shadow:0 2px 8px #1b1f2733}
+.cam-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.cam-thumb .nosig{position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:500;color:#aab3c2}
+.cam-thumb span{position:absolute;left:0;right:0;bottom:0;padding:3px 6px;font-size:11px;color:#fff;background:linear-gradient(transparent,#0009);display:flex;align-items:center;gap:4px}
+.cam-thumb span i{width:6px;height:6px;border-radius:50%;background:var(--red)}
+.map-tools{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}
+.map-tools button{width:36px;height:36px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 1px 4px #1b1f2726;font-size:20px;font-weight:600}
+.map-hint{position:absolute;left:72px;right:58px;bottom:14px;background:#1B1F27d9;color:#fff;font-size:13px;line-height:1.35;padding:7px 12px;border-radius:14px;text-align:center;display:none}
+.mapcard.editing .map-hint{left:12px}
+.map-hint.show{display:block}
+.warn{position:absolute;left:12px;right:126px;top:54px;background:var(--amber);color:#fff;font-weight:600;font-size:13.5px;border-radius:12px;padding:8px 12px;display:none;align-items:center;gap:8px}
+.warn.show{display:flex}
+
+.modes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#E7EBF1;border-radius:14px;padding:4px;margin-top:12px}
+.modes button{padding:9px 0;border-radius:11px;font-weight:600;font-size:14px;color:var(--sub)}
+.modes button[aria-pressed="true"]{background:#fff;color:var(--text);box-shadow:0 1px 3px #1b1f271f}
+.prefs{margin-top:10px;background:var(--card);border-radius:18px;padding:4px 10px 4px 14px;box-shadow:0 1px 3px #1b1f270d}
+.pref{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;font-size:14px;font-weight:600}
+.pref+.pref{border-top:1px solid var(--line)}
+.seg{display:flex;gap:2px}
+.seg button{padding:6px 10px;border-radius:10px;font-size:13px;font-weight:600;color:var(--sub)}
+.seg button[aria-pressed="true"]{background:var(--blue-2);color:var(--blue)}
+
+/* action bar */
+.actions{position:fixed;left:0;right:0;bottom:0;z-index:10;padding:10px 16px calc(12px + var(--sb));background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -4px 20px #1b1f2714}
+.actions-in{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+.side{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--sub);padding:6px}
+.side .circle{width:46px;height:46px;border-radius:50%;background:var(--bg);display:grid;place-items:center;color:var(--text)}
+.go{width:76px;height:76px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px #2f6bff59;margin-top:-30px;border:5px solid #fff}
+.go svg{width:30px;height:30px;fill:currentColor;stroke:none}
+.go.pause{background:var(--amber);box-shadow:0 6px 18px #ff9f1a59}
+.go-label{text-align:center;font-size:12.5px;font-weight:600;margin-top:2px}
+
+/* sheets */
+.sheet{position:fixed;inset:0;z-index:20;background:var(--bg);transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);overflow-y:auto;visibility:hidden}
+.sheet.open{transform:none;visibility:visible}
+.sheet-in{max-width:560px;margin:0 auto;padding:calc(10px + var(--st)) 16px calc(24px + var(--sb))}
+.sheet-bar{display:flex;align-items:center;gap:10px;height:48px;margin-bottom:8px}
+.sheet-bar h2{flex:1;margin:0;font-size:18px;font-weight:700}
+.card{background:var(--card);border-radius:18px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #1b1f270d}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:700}
+
+/* remote */
+.video{position:relative;border-radius:18px;overflow:hidden;background:#1d2433;aspect-ratio:4/3}
+.video img{width:100%;height:100%;object-fit:cover;display:block}
+.video .live{position:absolute;left:10px;top:10px;font-size:12px;color:#fff;background:#0007;padding:4px 9px;border-radius:12px;display:flex;align-items:center;gap:6px}
+.video .live i{width:7px;height:7px;border-radius:50%;background:var(--red)}
+.video .none{position:absolute;inset:0;display:grid;place-items:center;color:#c7cedb;font-size:14px}
+.prox{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+.prox div{background:var(--card);border-radius:12px;padding:8px;text-align:center;font-size:11.5px;color:var(--sub)}
+.prox b{display:block;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums}
+.prox div.near{background:var(--amber-2)}
+.prox div.near b{color:#B26A00}
+.drive{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0}
+.joy{position:relative;width:200px;height:200px;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 1px var(--line),0 2px 10px #1b1f2712;touch-action:none}
+.joy .arw{position:absolute;color:#B8C0CC;font-size:14px}
+.knob{position:absolute;left:50%;top:50%;width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:50%;background:var(--blue);box-shadow:0 6px 16px #2f6bff59;transition:transform .15s}
+.joy.held .knob{transition:none}
+.speed{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.remote-stop{width:100%;height:54px;border-radius:16px;background:var(--red);color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:6px}
+
+/* history */
+.totals{display:grid;grid-template-columns:repeat(3,1fr);text-align:center}
+.totals b{display:block;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.totals span{font-size:12px;color:var(--sub)}
+.rec{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rec:first-of-type{border-top:0}
+.rec .ico{width:40px;height:40px;border-radius:12px;background:var(--blue-2);color:var(--blue);display:grid;place-items:center;flex:none}
+.rec .ico.bad{background:var(--amber-2);color:#B26A00}
+.rec .main{flex:1;min-width:0}
+.rec .main b{display:block;font-size:14.5px}
+.rec .main span{font-size:12.5px;color:var(--sub)}
+.rec .num{text-align:right;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.rec .num b{display:block;font-size:15px;color:var(--text)}
+.empty{color:var(--sub);font-size:14px;text-align:center;padding:24px 10px}
+
+/* settings */
+.row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-top:1px solid var(--line);gap:12px}
+.row:first-of-type{border-top:0}
+.row span{color:var(--sub);font-size:13.5px}
+.ok-t{color:var(--green);font-weight:600;font-size:13.5px}
+.bad-t{color:var(--red);font-weight:600;font-size:13.5px}
+.acc{padding:10px 0;border-top:1px solid var(--line)}
+.acc:first-of-type{border-top:0}
+.acc-top{display:flex;justify-content:space-between;align-items:center;font-size:14.5px}
+.acc-top button{font-size:13px;color:var(--blue);font-weight:600;padding:4px 0}
+.meter{height:6px;border-radius:3px;background:var(--line);margin:8px 0 4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--green);border-radius:3px}
+.meter i.low{background:var(--amber)}
+.acc small{font-size:12px;color:var(--sub)}
+
+/* voice */
+.voice{position:fixed;left:0;right:0;bottom:0;z-index:30;transform:translateY(110%);transition:transform .25s;padding:0 12px calc(12px + var(--sb))}
+.voice.open{transform:none}
+.voice-in{max-width:536px;margin:0 auto;background:var(--card);border-radius:22px;padding:18px;box-shadow:0 -6px 30px #1b1f2733;text-align:center}
+.wave{display:flex;justify-content:center;gap:5px;height:34px;align-items:center;margin-bottom:8px}
+.wave i{width:5px;border-radius:3px;background:var(--blue);height:10px}
+.voice.listening .wave i{animation:w 1s ease-in-out infinite}
+.wave i:nth-child(2){animation-delay:.12s!important}.wave i:nth-child(3){animation-delay:.24s!important}.wave i:nth-child(4){animation-delay:.36s!important}.wave i:nth-child(5){animation-delay:.48s!important}
+@keyframes w{50%{height:32px}}
+.v-heard{font-size:19px;font-weight:600;min-height:26px}
+.v-res{font-size:13.5px;color:var(--sub);margin:6px 0 12px;min-height:18px}
+.v-row{display:flex;gap:8px;justify-content:center}
+.v-row button{padding:9px 14px;border-radius:12px;background:var(--bg);font-size:14px;font-weight:600}
+.v-row button[aria-pressed="true"]{background:var(--blue-2);color:var(--blue)}
+.v-tips{font-size:12.5px;color:var(--sub);margin-top:12px}
+
+/* additions: alerts, rooms, schedules, dialogs */
+[hidden]{display:none!important}
+.inp{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;outline:none;background:#fff;color:var(--text)}
+.inp:focus{border-color:var(--blue)}
+.camrow{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600;font-size:15px}
+.camrow .muted{font-weight:400;margin-top:3px}
+.remote-note{display:none}
+body.remote .drive{display:none}
+body.remote .remote-note{display:flex;gap:12px;align-items:flex-start;font-size:14px;color:var(--sub)}
+body.remote .remote-note svg{color:var(--blue);margin-top:2px}
+.online.ok.via i{background:var(--blue)}
+.icon-btn{position:relative}
+.icon-btn .dot{position:absolute;top:-2px;right:-2px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px;border:2px solid var(--bg)}
+.icon-btn .dot[hidden]{display:none}
+.selrooms{font-size:13px;color:var(--sub);margin:8px 4px 0;min-height:18px}
+.map-mic{position:absolute;left:12px;bottom:12px;width:50px;height:50px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;box-shadow:0 4px 14px #2f6bff59}
+.map-mic svg{width:24px;height:24px}
+.editbar{position:absolute;left:12px;right:12px;top:12px;display:none;gap:6px;background:#fff;border-radius:14px;padding:6px;box-shadow:0 2px 10px #1b1f2726;z-index:2}
+.mapcard.editing .editbar{display:flex}
+.mapcard.editing .cam-thumb,.mapcard.editing .map-tag,.mapcard.editing .map-mic{display:none}
+.editbar button{flex:1;padding:9px 4px;border-radius:10px;font-size:13px;font-weight:600;background:var(--bg)}
+.editbar button[aria-pressed="true"]{background:var(--blue-2);color:var(--blue)}
+.editbar .done{background:var(--blue);color:#fff;flex:0 0 auto;padding:9px 16px}
+.map-tools .on{background:var(--blue);color:#fff}
+
+.banner{position:fixed;left:12px;right:12px;top:calc(10px + var(--st));z-index:45;max-width:536px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 8px 30px #1b1f2733;padding:12px 14px;display:flex;gap:10px;align-items:center;transform:translateY(-160%);transition:transform .3s;border-left:5px solid var(--blue)}
+.banner.show{transform:none}
+.banner.lv-warn{border-left-color:var(--amber)}
+.banner.lv-error{border-left-color:var(--red)}
+.banner div{flex:1;min-width:0}
+.banner b{display:block;font-size:14.5px}
+.banner span{font-size:12.5px;color:var(--sub)}
+.banner button{font-size:13px;font-weight:600;color:var(--blue);padding:6px}
+
+.al{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.al:first-child{border-top:0}
+.al .ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:none;background:var(--blue-2);color:var(--blue)}
+.al.lv-warn .ico{background:var(--amber-2);color:#B26A00}
+.al.lv-error .ico{background:var(--red-2);color:var(--red)}
+.al .main{flex:1;min-width:0;font-size:14.5px}
+.al .main span{display:block;font-size:12.5px;color:var(--sub);margin-top:2px}
+.al.new .main{font-weight:600}
+.link{font-size:14px;font-weight:600;color:var(--blue);padding:8px}
+
+.sch{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.sch:first-child{border-top:0}
+.sch .t{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;min-width:74px;text-align:left}
+.sch .m{flex:1;min-width:0;font-size:13px;color:var(--sub);text-align:left}
+.sch .m b{display:block;color:var(--text);font-size:14px}
+.sch.off .t,.sch.off .m b{color:#A8B0BD}
+.sw{width:48px;height:28px;border-radius:14px;background:#D3D9E2;position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .2s}
+.sw[aria-checked="true"]{background:var(--green)}
+.sw[aria-checked="true"]::after{transform:translateX(20px)}
+.addbtn{width:100%;padding:12px;border-radius:14px;background:var(--blue-2);color:var(--blue);font-weight:700;margin-top:8px}
+
+.timein{font:inherit;font-size:42px;font-weight:700;border:0;background:none;color:var(--text);width:100%;text-align:center;padding:4px;font-variant-numeric:tabular-nums}
+.days{display:flex;gap:4px;justify-content:space-between}
+.days button{width:40px;height:40px;border-radius:50%;background:var(--bg);font-weight:600;font-size:13px}
+.days button[aria-pressed="true"]{background:var(--blue);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{padding:8px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;font-weight:600}
+.chips button[aria-pressed="true"]{background:var(--blue-2);color:var(--blue)}
+.field{margin-top:14px}
+.field>label{display:block;font-size:13px;color:var(--sub);margin-bottom:8px;font-weight:600}
+.primary{width:100%;padding:14px;border-radius:14px;background:var(--blue);color:#fff;font-weight:700;font-size:16px}
+.danger-link{width:100%;padding:12px;color:var(--red);font-weight:600;margin-top:4px}
+.muted{font-size:13px;color:var(--sub)}
+
+.dlg{position:fixed;inset:0;z-index:50;background:#1b1f2766;display:none;align-items:center;justify-content:center;padding:20px}
+.dlg.open{display:flex}
+.dlg-in{background:#fff;border-radius:20px;padding:18px;width:100%;max-width:360px}
+.dlg-in h3{margin:0 0 6px;font-size:17px}
+.dlg-in p{margin:0 0 12px;color:var(--sub);font-size:14px}
+.dlg-in input{width:100%;font:inherit;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:14px;outline:none}
+.dlg-in input:focus{border-color:var(--blue)}
+.dlg-btns{display:flex;gap:8px}
+.dlg-btns button{flex:1;padding:12px;border-radius:12px;font-weight:700;background:var(--bg)}
+.dlg-btns .ok{background:var(--blue);color:#fff}
+.dlg-btns .del{background:var(--red-2);color:var(--red)}
+.v-langs{display:flex;gap:6px;justify-content:center;margin-bottom:12px}
+.v-langs button{padding:7px 12px;border-radius:12px;background:var(--bg);font-size:13.5px;font-weight:600}
+.v-langs button[aria-pressed="true"]{background:var(--blue-2);color:var(--blue)}
+
+.toast{position:fixed;left:50%;bottom:calc(112px + var(--sb));transform:translate(-50%,40px);opacity:0;z-index:46;pointer-events:none;background:#1B1F27;color:#fff;font-size:14px;padding:10px 16px;border-radius:14px;transition:transform .25s,opacity .25s;max-width:90%}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.mapcard.editing .warn{top:66px;right:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ================= HOME ================= -->
+<main class="home">
+  <div class="bar">
+    <div class="title">
+      <b>Cleanbot</b>
+      <div class="online" id="online"><i></i><span id="onlineText">Connecting…</span></div>
+    </div>
+    <button class="icon-btn" data-open="alerts" aria-label="Alerts"><svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg><span class="dot" id="alertDot" hidden>0</span></button>
+    <button class="icon-btn" data-open="history" aria-label="Cleaning history"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+    <button class="icon-btn" data-open="settings" aria-label="Robot settings and schedules"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button class="icon-btn estop" id="estop" aria-label="Emergency stop"><svg class="i" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/></svg>STOP</button>
+  </div>
+
+  <section class="hero" aria-live="polite">
+    <div>
+      <h1 id="headline">Connecting to robot</h1>
+      <p id="subline">Make sure your phone is on the robot's Wi-Fi</p>
+    </div>
+    <span class="badge offline" id="badge">Offline</span>
+  </section>
+
+  <section class="stats">
+    <div class="stat"><b id="stBattery">—</b><span id="stBatteryL">Battery</span></div>
+    <div class="stat"><b id="stArea">0.0<small>m²</small></b><span>Cleaned</span></div>
+    <div class="stat"><b id="stTime">00:00</b><span>Time</span></div>
+  </section>
+
+  <section class="mapcard" id="mapcard" aria-label="Map">
+    <canvas id="map"></canvas>
+    <div class="map-tag" id="mapTag">Waiting for LiDAR…</div>
+    <button class="cam-thumb" data-open="remote" aria-label="Open live video and remote control">
+      <img id="camThumb" alt="" hidden><b class="nosig" id="thumbNone">No video</b><span><i id="thumbDot" hidden></i><em id="thumbLive" style="font-style:normal">Video</em></span>
+    </button>
+    <div class="editbar" role="toolbar" aria-label="Edit map">
+      <button data-tool="room" aria-pressed="false">+ Room</button>
+      <button data-tool="nogo" aria-pressed="false">+ No-go zone</button>
+      <button class="done" id="editDone">Done</button>
+    </div>
+    <button class="map-mic" id="micBtn" aria-label="Voice command"><svg class="i" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <div class="map-tools">
+      <button id="editBtn" aria-label="Edit rooms and no-go zones"><svg class="i" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg></button>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="fit" aria-label="Show whole map"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button id="locate" aria-label="Centre on robot"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    </div>
+    <div class="map-hint" id="mapHint"></div>
+    <div class="warn" id="warn"><svg class="i" viewBox="0 0 24 24" style="width:18px;height:18px"><path d="M12 3 2 20h20zM12 10v4M12 17v.5"/></svg><span id="warnText"></span></div>
+  </section>
+
+  <section class="modes" id="modes" role="group" aria-label="Cleaning mode">
+    <button data-mode="full" aria-pressed="true">Full</button>
+    <button data-mode="rooms" aria-pressed="false">Rooms</button>
+    <button data-mode="area" aria-pressed="false">Area</button>
+    <button data-mode="spot" aria-pressed="false">Spot</button>
+  </section>
+  <div class="selrooms" id="selRooms">Cleans everywhere on the map</div>
+
+  <section class="prefs">
+    <div class="pref">Suction
+      <div class="seg" id="suction">
+        <button data-v="quiet" aria-pressed="false">Quiet</button>
+        <button data-v="standard" aria-pressed="true">Standard</button>
+        <button data-v="turbo" aria-pressed="false">Turbo</button>
+        <button data-v="max" aria-pressed="false">Max</button>
+      </div>
+    </div>
+    <div class="pref">Cleaning passes
+      <div class="seg" id="passes">
+        <button data-v="1" aria-pressed="true">1×</button>
+        <button data-v="2" aria-pressed="false">2×</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="actions">
+  <div class="actions-in">
+    <button class="side" id="leftBtn"><span class="circle" id="leftIcon"><svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg></span><span id="leftLabel">Dock</span></button>
+    <div>
+      <button class="go" id="goBtn" aria-label="Start cleaning"><svg viewBox="0 0 24 24" id="goIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <div class="go-label" id="goLabel">Start</div>
+    </div>
+    <button class="side" data-open="remote"><span class="circle"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7l-2.5 3h5zM12 17l-2.5-3h5zM7 12l3-2.5v5zM17 12l-3-2.5v5z" fill="currentColor" stroke="none"/></svg></span><span id="remoteLabel">Remote</span></button>
+  </div>
+</nav>
+
+<!-- ================= REMOTE + VIDEO ================= -->
+<section class="sheet" id="remote" aria-label="Remote control">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="remoteTitle">Live video and remote</h2>
+    </div>
+    <div class="card"><div class="camrow"><div>Camera<div class="muted" id="camNote"></div></div><button class="sw" id="camSw" role="switch" aria-checked="false" aria-label="Camera on or off"></button></div></div>
+    <div class="video">
+      <img id="camBig" alt="Live camera view from the robot" hidden>
+      <div class="none" id="camNone">No camera image</div>
+      <div class="live"><i id="bigDot" hidden></i><span id="bigLive">No signal</span></div>
+    </div>
+    <div class="prox">
+      <div id="px_front_left">Front left<b>--</b></div>
+      <div id="px_front_center">Front<b>--</b></div>
+      <div id="px_front_right">Front right<b>--</b></div>
+      <div id="px_rear">Rear<b>--</b></div>
+    </div>
+    <div class="card drive">
+      <div class="joy" id="joy" role="slider" aria-label="Drive joystick" aria-valuetext="Stopped">
+        <span class="arw" style="top:10px;left:50%;transform:translateX(-50%)">▲</span>
+        <span class="arw" style="bottom:10px;left:50%;transform:translateX(-50%)">▼</span>
+        <span class="arw" style="left:12px;top:50%;transform:translateY(-50%)">◀</span>
+        <span class="arw" style="right:12px;top:50%;transform:translateY(-50%)">▶</span>
+        <div class="knob" id="knob"></div>
+      </div>
+      <div class="speed" id="speed">Hold and drag to drive. Let go to stop.</div>
+    </div>
+    <div class="card remote-note"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg><div>You're connected from outside the robot's Wi-Fi. You can watch the camera, start, pause and end cleaning, run schedules and use STOP. Joystick driving only works on the robot's own Wi-Fi, so nobody drives it without seeing it.</div></div>
+    <button class="remote-stop" id="remoteStop"><svg class="i" viewBox="0 0 24 24"><path d="M8 2h8l6 6v8l-6 6H8l-6-6V8z"/></svg>Stop robot</button>
+  </div>
+</section>
+
+<!-- ================= ALERTS ================= -->
+<section class="sheet" id="alerts" aria-label="Alerts">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Alerts</h2>
+      <button class="link" id="clearAlerts">Clear all</button>
+    </div>
+    <div class="card" id="alertList"><div class="empty">No alerts. The robot will tell you here if something needs attention.</div></div>
+    <div class="card">
+      <div class="row">Phone notifications <button class="sw" id="notifSw" role="switch" aria-checked="false" aria-label="Phone notifications"></button></div>
+      <div class="row"><span id="notifNote">Shows alerts on your phone while this page is open in the background.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= HISTORY ================= -->
+<section class="sheet" id="history" aria-label="Cleaning history">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Cleaning history</h2>
+    </div>
+    <div class="card totals">
+      <div><b id="tArea">0</b><span>Total m²</span></div>
+      <div><b id="tTime">0 h</b><span>Total time</span></div>
+      <div><b id="tCount">0</b><span>Cleanings</span></div>
+    </div>
+    <div class="card" id="recList"><div class="empty">No cleanings yet. Start one from the home screen.</div></div>
+  </div>
+</section>
+
+<!-- ================= SETTINGS ================= -->
+<section class="sheet" id="settings" aria-label="Robot settings">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Robot</h2>
+    </div>
+    <div class="card">
+      <h3>Schedules</h3>
+      <div id="schList"><div class="muted">No schedules yet. The robot can start cleaning on its own at set times.</div></div>
+      <button class="addbtn" id="addSch">+ Add schedule</button>
+    </div>
+    <div class="card" id="cloudCard" hidden>
+      <h3>Cloud connection</h3>
+      <div class="row">Broker <span id="cloudHostTxt">—</span></div>
+      <div class="row">Robot ID <span id="cloudRobotTxt">—</span></div>
+      <div class="row"><span>Free EMQX plan: 1 GB a month (roughly 15 MB per hour of watching, more with the camera). Live data flows only while the app is open, and the camera only when you switch it on. If the free quota runs out, the cloud pauses until next month; it never charges you.</span></div>
+      <button class="addbtn" id="cloudChange">Change cloud login</button>
+    </div>
+    <div class="card">
+      <h3>Map</h3>
+      <div class="row">Rooms <span id="roomCount">0</span></div>
+      <div class="row">No-go zones <span id="nogoCount">0</span></div>
+      <button class="addbtn" id="editFromSettings">Edit rooms and no-go zones</button>
+    </div>
+    <div class="card">
+      <h3>Voice commands</h3>
+      <div class="row">Language
+        <div class="seg" id="langSeg">
+          <button data-v="en-IN" aria-pressed="true">English</button>
+          <button data-v="hi-IN" aria-pressed="false">हिन्दी</button>
+          <button data-v="te-IN" aria-pressed="false">తెలుగు</button>
+        </div>
+      </div>
+      <div class="row">Spoken replies <button class="sw" id="ttsSw" role="switch" aria-checked="true" aria-label="Spoken replies"></button></div>
+      <div class="row"><span id="voiceHelp"></span></div>
+    </div>
+    <div class="card">
+      <h3>Sensors</h3>
+      <div class="row">LiDAR <b id="s_lidar" class="bad-t">Offline</b></div>
+      <div class="row">Camera <b id="s_camera" class="bad-t">Offline</b></div>
+      <div class="row">Ultrasonic sensors <b id="s_ultrasonic" class="bad-t">Offline</b></div>
+      <div class="row">IMU <b id="s_imu" class="bad-t">Offline</b></div>
+    </div>
+    <div class="card">
+      <h3>Accessories</h3>
+      <div id="accList"></div>
+    </div>
+    <div class="card">
+      <h3>About</h3>
+      <div class="row">Robot address <span id="aboutAddr">—</span></div>
+      <div class="row">Robot clock <span id="aboutClock">—</span></div>
+      <div class="row">Position source <span id="aboutPose">—</span></div>
+      <div class="row">Battery monitor <span>Not fitted yet</span></div>
+      <div class="row">Software <span>Ubuntu 24.04, ROS 2 Jazzy</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SCHEDULE EDITOR ================= -->
+<section class="sheet" id="schEdit" aria-label="Schedule" style="z-index:25">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2 id="schTitle">New schedule</h2>
+    </div>
+    <div class="card">
+      <input type="time" class="timein" id="schTime" value="09:00" aria-label="Start time">
+      <div class="field"><label>Repeat on</label>
+        <div class="days" id="schDays">
+          <button data-d="0">M</button><button data-d="1">T</button><button data-d="2">W</button><button data-d="3">T</button><button data-d="4">F</button><button data-d="5">S</button><button data-d="6">S</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="field" style="margin-top:0"><label>What to clean</label>
+        <div class="seg" id="schMode"><button data-v="full" aria-pressed="true">Whole map</button><button data-v="rooms" aria-pressed="false">Chosen rooms</button></div>
+      </div>
+      <div class="field" id="schRoomsField" hidden><label>Rooms</label><div class="chips" id="schRooms"></div></div>
+      <div class="field"><label>Suction</label>
+        <div class="seg" id="schSuction"><button data-v="quiet">Quiet</button><button data-v="standard">Standard</button><button data-v="turbo">Turbo</button><button data-v="max">Max</button></div>
+      </div>
+      <div class="field"><label>Cleaning passes</label>
+        <div class="seg" id="schPasses"><button data-v="1">1×</button><button data-v="2">2×</button></div>
+      </div>
+    </div>
+    <button class="primary" id="schSave">Save schedule</button>
+    <button class="danger-link" id="schDelete" hidden>Delete schedule</button>
+  </div>
+</section>
+
+<!-- ================= CLOUD LOGIN ================= -->
+<section class="sheet" id="cloudSetup" aria-label="Connect to your robot" style="z-index:26">
+  <div class="sheet-in">
+    <div class="sheet-bar">
+      <button class="icon-btn" data-close aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h2>Connect to your robot</h2>
+    </div>
+    <div class="card">
+      <p class="muted" style="margin:0 0 4px">Enter your EMQX Cloud details for the robot. They're saved only on this phone.</p>
+      <div class="field"><label for="cHost">Cluster address</label><input class="inp" id="cHost" placeholder="abc1234.ala.asia-southeast1.emqxsl.com" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label for="cPort">WebSocket TLS port</label><input class="inp" id="cPort" value="8084" inputmode="numeric"></div>
+      <div class="field"><label for="cUser">Username</label><input class="inp" id="cUser" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <div class="field"><label for="cPass">Password</label><input class="inp" id="cPass" type="password"></div>
+      <div class="field"><label for="cRobot">Robot ID</label><input class="inp" id="cRobot" value="cleanbot1" autocapitalize="off" spellcheck="false"></div>
+    </div>
+    <button class="primary" id="cSave">Connect</button>
+  </div>
+</section>
+
+<!-- ================= VOICE ================= -->
+<section class="voice" id="voice" role="dialog" aria-label="Voice command">
+  <div class="voice-in">
+    <div class="v-langs" id="vLangs">
+      <button data-v="en-IN">English</button><button data-v="hi-IN">हिन्दी</button><button data-v="te-IN">తెలుగు</button>
+    </div>
+    <div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="v-heard" id="vHeard">Listening…</div>
+    <div class="v-res" id="vRes">Say a command</div>
+    <div class="v-row"><button id="vAgain">Speak again</button><button id="vClose">Close</button></div>
+    <div class="v-tips" id="vTips"></div>
+  </div>
+</section>
+
+<!-- dialog, banner, toast -->
+<div class="dlg" id="dlg" role="dialog" aria-modal="true">
+  <div class="dlg-in">
+    <h3 id="dlgTitle"></h3>
+    <p id="dlgText"></p>
+    <input id="dlgInput" maxlength="30" autocomplete="off">
+    <div class="dlg-btns" id="dlgBtns"></div>
+  </div>
+</div>
+<div class="banner" id="banner" role="alert">
+  <div><b id="bannerText"></b><span id="bannerTime"></span></div>
+  <button id="bannerView">View</button>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const QS = new URLSearchParams(location.search);
+const DEMO = QS.has("demo");
+const CLOUD = QS.has("cloud") || location.hostname.endsWith("github.io");
+const US = ["front_left","front_center","front_right","rear"];
+const US_NAME = {front_left:"front left", front_center:"front", front_right:"front right", rear:"rear"};
+const ACC = {side_brush:["Side brushes",200], main_brush:["Roller brush",300], filter:["Filter",150]};
+const MODE_NAME = {full:"Full clean", rooms:"Room clean", area:"Area clean", spot:"Spot clean"};
+const DAY = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const store = {get(k, d){ try { const v = localStorage.getItem("cb_"+k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+               set(k, v){ try { localStorage.setItem("cb_"+k, JSON.stringify(v)); } catch {} }};
+
+let ws = null, connected = false, status = null, remote = false;
+let mq = null, robotOnline = false, lastStatusAt = 0;
+let scan = null, grid = null, floorImg = null, wallImg = null;
+let mode = "full", suction = "standard", passes = 1, zone = null, spot = null;
+let rooms = [], nogo = [], schedules = [], selRooms = [];
+let editing = false, editTool = null;
+let voiceLang = store.get("lang", "en-IN"), tts = store.get("tts", true);
+let camOn = store.get(CLOUD ? "cam_cloud" : "cam_local", !CLOUD);
+let cloudCfg = store.get("cloud", null);
+const PFX = () => `cleanbot/${cloudCfg ? cloudCfg.robot : "cleanbot1"}/`;
+const trail = []; let trailFrame = "";
+
+/* ---------------- helpers ---------------- */
+let toastT;
+function toast(t){ $("toast").textContent = t; $("toast").classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => $("toast").classList.remove("show"), 2200); }
+const mmss = s => { s = Math.max(0, Math.round(s||0)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60), x = s%60; return h ? `${h}:${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}` : `${String(m).padStart(2,"0")}:${String(x).padStart(2,"0")}`; };
+function press(el, v){ el.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.v ?? b.dataset.mode ?? b.dataset.tool) === String(v))); }
+const ago = t => { const s = Math.round(Date.now()/1000 - t); return s < 60 ? "just now" : s < 3600 ? `${Math.round(s/60)} min ago` : s < 86400 ? `${Math.round(s/3600)} h ago` : new Date(t*1000).toLocaleDateString([], {day:"numeric", month:"short"}); };
+const daysText = d => d.length === 7 ? "Every day" : d.join() === "0,1,2,3,4" ? "Weekdays" : d.join() === "5,6" ? "Weekends" : d.map(i => DAY[i]).join(", ");
+const roomName = id => (rooms.find(r => r.id === id) || {}).name;
+
+/* ---------------- connection ---------------- */
+function connect(){
+  if (DEMO) return demoStart();
+  if (CLOUD) return cloudConnect();
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/rosbridge`);
+  ws.onopen = () => {
+    connected = true; setOnline(true);
+    send({op:"advertise", topic:"/app/command", type:"std_msgs/msg/String"});
+    send({op:"advertise", topic:"/app/cmd_vel", type:"geometry_msgs/msg/Twist"});
+    send({op:"subscribe", topic:"/robot_status", type:"std_msgs/msg/String", queue_length:1});
+    send({op:"subscribe", topic:"/scan", type:"sensor_msgs/msg/LaserScan", throttle_rate:250, queue_length:1});
+    send({op:"subscribe", topic:"/map", type:"nav_msgs/msg/OccupancyGrid", throttle_rate:3000, queue_length:1});
+    if (camOn) camSubscribe(true);
+  };
+  ws.onclose = () => { if (connected) { toast("Connection to robot lost"); notify("error", "Phone lost connection to the robot"); } connected = false; setOnline(false); stopJoy(); setTimeout(connect, 2000); };
+  ws.onmessage = ev => {
+    let m; try { m = JSON.parse(ev.data); } catch { try { m = JSON.parse(ev.data.replace(/-?\bInfinity\b|\bNaN\b/g, "null")); } catch { return; } }
+    if (m.op === "publish") onTopic(m.topic, m.msg);
+  };
+}
+function send(o){ if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+function camSubscribe(on){
+  if (on) send({op:"subscribe", topic:"/image_raw/compressed", type:"sensor_msgs/msg/CompressedImage", throttle_rate: remote ? 250 : 100, queue_length:1});
+  else send({op:"unsubscribe", topic:"/image_raw/compressed"});
+}
+
+/* ---------------- cloud (EMQX Cloud Serverless over MQTT) ---------------- */
+function loadScript(src){ return new Promise((res, rej) => { const el = document.createElement("script"); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); }); }
+async function cloudConnect(){
+  if (!cloudCfg) { setOnline(false); openCloudSetup(); return; }
+  if (!window.mqtt) {
+    try { await loadScript("https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"); }
+    catch { toast("Couldn't load the cloud library. Check the phone's internet."); setTimeout(cloudConnect, 5000); return; }
+  }
+  if (mq) { try { mq.end(true); } catch {} }
+  const P = PFX();
+  mq = mqtt.connect(`wss://${cloudCfg.host}:${cloudCfg.port || 8084}/mqtt`, {username:cloudCfg.user, password:cloudCfg.pass,
+    clientId:"phone-" + Math.random().toString(16).slice(2, 10), reconnectPeriod:3000, connectTimeout:10000, clean:true});
+  mq.on("connect", () => { connected = true; mq.subscribe(P + "#", {qos:0}); setOnline(true); sendHello(); });
+  mq.on("close", () => { if (connected) toast("Lost connection to the cloud, retrying"); connected = false; setOnline(false); });
+  mq.on("error", e => { if (/auth|not authori[sz]ed|bad user/i.test(e && e.message || "")) { toast("Cloud login rejected. Check the username and password."); try { mq.end(true); } catch {} openCloudSetup(); } });
+  mq.on("message", (topic, payload) => { if (topic.startsWith(P)) cloudMessage(topic.slice(P.length), payload.toString()); });
+}
+function cloudMessage(t, text){
+  try {
+    if (t === "online") { robotOnline = text === "1"; setOnline(connected); if (!robotOnline) setHero("offline", "The robot isn't connected to the cloud. Check it's switched on and has internet."); }
+    else if (t === "status") { lastStatusAt = Date.now(); showStatus(JSON.parse(text)); }
+    else if (t === "scan") { const s = JSON.parse(text); scan = {angle_min:s.a0, angle_increment:s.da, range_min:0.05, range_max:12, ranges:s.r.map(v => v ? v/100 : null)}; draw(); }
+    else if (t === "map") decodeMap(JSON.parse(text));
+    else if (t === "camera") { if (camOn) showFrame("data:image/jpeg;base64," + text); }
+  } catch (e) { console.error(e); }
+}
+async function decodeMap(m){
+  try {
+    const bin = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+    const raw = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    const data = new Array(raw.length);
+    for (let i = 0; i < raw.length; i++) data[i] = raw[i] === 0 ? 0 : raw[i] === 1 ? 30 : raw[i] === 2 ? 100 : -1;
+    setGrid({info:{width:m.w, height:m.h, resolution:m.res, origin:{position:{x:m.ox, y:m.oy}}}, data});
+  } catch (e) { console.error("map decode failed", e); }
+}
+function sendHello(){ if (CLOUD && mq && connected && !document.hidden) mq.publish(PFX() + "hello", JSON.stringify({camera:camOn})); }
+setInterval(sendHello, 5000);
+document.addEventListener("visibilitychange", sendHello);
+setInterval(() => { if (CLOUD && robotOnline && lastStatusAt && Date.now() - lastStatusAt > 25000) setHero("offline", "No updates from the robot for a while. Its internet may have dropped."); }, 5000);
+
+function openCloudSetup(){
+  const c = cloudCfg || {};
+  $("cHost").value = c.host || ""; $("cPort").value = c.port || 8084; $("cUser").value = c.user || ""; $("cPass").value = c.pass || ""; $("cRobot").value = c.robot || "cleanbot1";
+  openSheet("cloudSetup");
+}
+$("cSave").onclick = () => {
+  const host = $("cHost").value.trim().replace(/^wss?:\/\//, "").replace(/[:/].*$/, ""), user = $("cUser").value.trim(), pass = $("cPass").value, robot = $("cRobot").value.trim() || "cleanbot1", port = parseInt($("cPort").value, 10) || 8084;
+  if (!host || !user || !pass) return toast("Fill in the cluster address, username and password");
+  cloudCfg = {host, port, user, pass, robot}; store.set("cloud", cloudCfg); cloudUI();
+  closeSheet("cloudSetup"); toast("Connecting to the cloud…"); cloudConnect();
+};
+$("cloudChange").onclick = () => { closeSheet("settings"); openCloudSetup(); };
+function cloudUI(){ $("cloudCard").hidden = !CLOUD; if (cloudCfg) { $("cloudHostTxt").textContent = cloudCfg.host; $("cloudRobotTxt").textContent = cloudCfg.robot; } }
+
+/* ---------------- camera on/off ---------------- */
+function camUI(){
+  $("camSw").setAttribute("aria-checked", camOn);
+  $("camNote").textContent = CLOUD
+    ? (camOn ? "Small picture, about 1 frame a second. Uses roughly 15 to 30 MB of cloud data per hour." : "Off to save cloud data. Switch on to watch.")
+    : (camOn ? "Live picture from the robot's webcam." : "Off. Switch on to watch.");
+}
+$("camSw").onclick = () => {
+  camOn = !camOn; store.set(CLOUD ? "cam_cloud" : "cam_local", camOn); camUI();
+  if (!CLOUD && !DEMO && connected) camSubscribe(camOn);
+  sendHello();
+  if (!camOn) lastFrame = 0;
+  toast(camOn ? "Camera on" : "Camera off");
+};
+function setOnline(ok){
+  $("online").classList.toggle("ok", ok);
+  $("online").classList.toggle("via", ok && remote);
+  $("onlineText").textContent = !ok ? "Offline" : DEMO ? (CLOUD ? "Demo, cloud" : remote ? "Demo, remote access" : "Demo mode")
+    : CLOUD ? (robotOnline ? "Online via cloud" : "Cloud connected, robot offline") : remote ? "Online via Tailscale" : "Online";
+  $("aboutAddr").textContent = DEMO ? "demo" : CLOUD ? (cloudCfg ? "cloud: " + cloudCfg.robot : "cloud") : location.host || "—";
+  if (!ok) setHero("offline");
+}
+function onTopic(t, msg){
+  if (t === "/robot_status") { try { showStatus(JSON.parse(msg.data)); } catch (e) { console.error(e); } }
+  else if (t === "/scan") { scan = msg; draw(); }
+  else if (t === "/map") setGrid(msg);
+  else if (t === "/image_raw/compressed") showFrame(`data:image/${(msg.format||"").includes("png") ? "png" : "jpeg"};base64,${msg.data}`);
+}
+
+/* ---------------- status ---------------- */
+const HERO = {
+  idle:       ["Ready to clean",    "Choose a mode and tap Start", "Standby", "idle"],
+  cleaning:   ["Cleaning",          "", "Cleaning", "cleaning"],
+  paused:     ["Paused",            "Tap Resume to carry on, or End to finish", "Paused", "paused"],
+  stopped:    ["Stopped",           "Stopped from the app. Start a task or drive to continue.", "Stopped", "stopped"],
+  going_home: ["Returning to dock", "Docking needs a saved map, coming with navigation", "Going home", "going_home"],
+  offline:    ["Robot offline",     "Join the robot's Wi-Fi and keep this page open", "Offline", "offline"],
+};
+function setHero(state, sub){
+  const h = HERO[state] || [state, "", state, "idle"];
+  $("headline").textContent = h[0]; $("subline").textContent = sub || h[1];
+  $("badge").textContent = h[2]; $("badge").className = "badge " + h[3];
+}
+function showStatus(s){
+  status = s;
+  const st = s.state, sess = s.session, set = s.settings || {};
+  rooms = s.rooms || []; nogo = s.nogo || []; schedules = s.schedules || [];
+  selRooms = selRooms.filter(id => rooms.some(r => r.id === id));
+
+  let sub = "";
+  if (st === "cleaning") {
+    const where = set.mode === "rooms" && sess && sess.rooms && sess.rooms.length ? sess.rooms.join(", ") : MODE_NAME[set.mode] || "Cleaning";
+    sub = `${where}, ${set.suction} suction${set.passes === 2 ? ", 2 passes" : ""}. Cleaning motors not fitted yet.`;
+  }
+  if (s.moving) sub = "Driving under remote control";
+  if (CLOUD && !DEMO && !robotOnline) setHero("offline", "The robot isn't connected to the cloud. Showing its last known status.");
+  else setHero(st, sub);
+
+  $("stBattery").innerHTML = s.battery == null ? "—" : `${Math.round(s.battery)}<small>%</small>`;
+  $("stBatteryL").textContent = s.battery == null ? "No sensor" : "Battery";
+  const last = (s.history || [])[0];
+  $("stArea").innerHTML = `${((sess ? sess.area_m2 : last ? last.area_m2 : 0) || 0).toFixed(1)}<small>m²</small>`;
+  $("stTime").textContent = mmss(sess ? sess.elapsed_s : last ? last.duration_s : 0);
+
+  const active = st === "cleaning" || st === "paused";
+  $("goBtn").classList.toggle("pause", st === "cleaning");
+  $("goIcon").innerHTML = st === "cleaning" ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>' : '<path d="M8 5v14l11-7z"/>';
+  $("goLabel").textContent = st === "cleaning" ? "Pause" : st === "paused" ? "Resume" : "Start";
+  $("goBtn").setAttribute("aria-label", $("goLabel").textContent);
+  $("leftLabel").textContent = active ? "End" : "Dock";
+  $("leftIcon").innerHTML = active ? '<svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>';
+  if (active && set.suction && set.suction !== suction) { suction = set.suction; press($("suction"), suction); }
+
+  if (s.pose) {
+    if (s.pose.frame !== trailFrame) { trail.length = 0; trailFrame = s.pose.frame; }
+    const p = trail[trail.length-1];
+    if (!p || Math.hypot(p[0]-s.pose.x, p[1]-s.pose.y) > 0.05) trail.push([s.pose.x, s.pose.y]);
+    if (trail.length > 4000) trail.splice(0, 1000);
+    $("aboutPose").textContent = s.pose.frame === "map" ? "Saved map" : "Wheel odometry";
+  } else $("aboutPose").textContent = "Not available yet";
+  $("aboutClock").textContent = s.clock || "—";
+
+  for (const k of ["lidar","camera","ultrasonic","imu"]) {
+    const ok = !!(s.sensors && s.sensors[k]); const el = $("s_"+k);
+    el.textContent = ok ? "Working" : "Offline"; el.className = ok ? "ok-t" : "bad-t";
+  }
+  showProx(s.ultrasonic || {});
+  showHistory(s.history || []);
+  showAccessories(s.accessory_hours || {});
+  showSchedules();
+  showAlerts(s.alerts || []);
+  showSelRooms();
+  $("roomCount").textContent = rooms.length; $("nogoCount").textContent = nogo.length;
+  if (follow) centreOnRobot();
+  draw();
+}
+
+let lastNear = "";
+function showProx(u){
+  let near = null;
+  for (const n of US) {
+    const v = u[n], el = $("px_"+n);
+    el.querySelector("b").textContent = v === undefined ? "--" : v === null ? "Clear" : `${v.toFixed(2)} m`;
+    el.classList.toggle("near", v != null && v < 0.3);
+    if (v != null && v < 0.3 && (!near || v < near[1])) near = [n, v];
+  }
+  $("warn").classList.toggle("show", !!near);
+  if (near) $("warnText").textContent = `Obstacle ${near[1].toFixed(2)} m away on the ${US_NAME[near[0]]}`;
+  const key = near ? near[0] : "";
+  if (key && key !== lastNear && navigator.vibrate) navigator.vibrate([60,50,60]);
+  lastNear = key;
+}
+
+function showHistory(h){
+  let a = 0, t = 0; h.forEach(r => { a += r.area_m2 || 0; t += r.duration_s || 0; });
+  $("tArea").textContent = a.toFixed(0); $("tTime").textContent = t >= 3600 ? `${(t/3600).toFixed(1)} h` : `${Math.round(t/60)} min`; $("tCount").textContent = h.length;
+  const key = h.length ? h[0].start + ":" + h.length : "";
+  if (showHistory.key === key) return; showHistory.key = key;
+  if (!h.length) { $("recList").innerHTML = '<div class="empty">No cleanings yet. Start one from the home screen.</div>'; return; }
+  $("recList").innerHTML = "";
+  for (const r of h) {
+    const d = new Date(r.start * 1000), ok = r.result === "completed";
+    const el = document.createElement("div"); el.className = "rec";
+    el.innerHTML = `<div class="ico ${ok ? "" : "bad"}"><svg class="i" viewBox="0 0 24 24">${ok ? '<path d="M5 12l5 5 9-10"/>' : '<path d="M12 7v6M12 16.5v.5"/><circle cx="12" cy="12" r="9"/>'}</svg></div>
+      <div class="main"><b></b><span></span></div><div class="num"><b>${(r.area_m2||0).toFixed(1)} m²</b>${mmss(r.duration_s)}</div>`;
+    el.querySelector(".main b").textContent = d.toLocaleDateString([], {day:"numeric", month:"short"}) + ", " + d.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    const what = r.mode === "rooms" && r.rooms && r.rooms.length ? r.rooms.join(", ") : MODE_NAME[r.mode] || r.mode;
+    el.querySelector(".main span").textContent = `${what}, ${r.suction || "standard"}, ${r.result}${r.source === "schedule" ? ", scheduled" : ""}`;
+    $("recList").appendChild(el);
+  }
+}
+function showAccessories(hrs){
+  const key = JSON.stringify(hrs); if (showAccessories.key === key) return; showAccessories.key = key;
+  $("accList").innerHTML = "";
+  for (const [k, [name, life]] of Object.entries(ACC)) {
+    const used = hrs[k] || 0, left = Math.max(0, 100 - used/life*100);
+    const el = document.createElement("div"); el.className = "acc";
+    el.innerHTML = `<div class="acc-top"><span>${name}</span><button data-acc="${k}">Reset</button></div>
+      <div class="meter"><i class="${left < 15 ? "low" : ""}" style="width:${left}%"></i></div>
+      <small>${Math.round(left)}% left, about ${Math.max(0, Math.round(life - used))} h of cleaning</small>`;
+    $("accList").appendChild(el);
+  }
+  $("accList").querySelectorAll("[data-acc]").forEach(b => b.onclick = () => { cmd({cmd:"reset_accessory", value:b.dataset.acc}); toast(`${ACC[b.dataset.acc][0]} reset`); });
+}
+
+/* ---------------- alerts ---------------- */
+let seenT = store.get("seenT", 0), bannerT = null;
+const ALERT_ICON = {info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/>', warn:'<path d="M12 3 2 20h20zM12 10v4M12 17v.5"/>', error:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>'};
+function showAlerts(list){
+  if (bannerT === null) bannerT = list.length ? list[0].t : 0;      // don't pop old alerts on first load
+  const fresh = list.filter(a => a.t > bannerT);
+  if (fresh.length) { bannerT = fresh[0].t; banner(fresh[0]); notify(fresh[0].level, fresh[0].text); }
+  const unread = list.filter(a => a.t > seenT).length;
+  $("alertDot").hidden = !unread; $("alertDot").textContent = unread > 9 ? "9+" : unread;
+  if ($("alerts").classList.contains("open") && list.length) { seenT = Math.max(seenT, list[0].t); store.set("seenT", seenT); }
+  const key = list.map(a => a.t).join() + "|" + seenT; if (showAlerts.key === key) return; showAlerts.key = key;
+  if (!list.length) { $("alertList").innerHTML = '<div class="empty">No alerts. The robot will tell you here if something needs attention.</div>'; return; }
+  $("alertList").innerHTML = "";
+  for (const a of list) {
+    const el = document.createElement("div"); el.className = `al lv-${a.level}${a.t > seenT ? " new" : ""}`;
+    el.innerHTML = `<div class="ico"><svg class="i" viewBox="0 0 24 24">${ALERT_ICON[a.level] || ALERT_ICON.info}</svg></div><div class="main"><span></span></div>`;
+    el.querySelector(".main").prepend(document.createTextNode(a.text));
+    el.querySelector(".main span").textContent = ago(a.t);
+    $("alertList").appendChild(el);
+  }
+}
+let bannerTimer;
+function banner(a){
+  $("banner").className = `banner lv-${a.level} show`; $("bannerText").textContent = a.text; $("bannerTime").textContent = ago(a.t);
+  if (navigator.vibrate) navigator.vibrate(a.level === "error" ? [120,60,120] : 60);
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => $("banner").classList.remove("show"), 5000);
+}
+$("bannerView").onclick = () => { $("banner").classList.remove("show"); openSheet("alerts"); };
+function notify(level, text){
+  try { if (store.get("notif", false) && "Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Cleanbot", {body:text, tag:"cleanbot-"+level}); } catch {}
+}
+function notifUI(){ const on = store.get("notif", false) && "Notification" in window && Notification.permission === "granted"; $("notifSw").setAttribute("aria-checked", on);
+  if (!("Notification" in window)) $("notifNote").textContent = "This browser can't show notifications."; }
+$("notifSw").onclick = async () => {
+  if (!("Notification" in window)) return;
+  if ($("notifSw").getAttribute("aria-checked") === "true") { store.set("notif", false); return notifUI(); }
+  const p = await Notification.requestPermission(); store.set("notif", p === "granted");
+  if (p !== "granted") toast("Notifications blocked. Allow them in Chrome site settings.");
+  notifUI();
+};
+$("clearAlerts").onclick = () => { cmd("clear_alerts"); toast("Alerts cleared"); };
+
+/* ---------------- schedules ---------------- */
+function showSchedules(){
+  const key = JSON.stringify(schedules) + rooms.length; if (showSchedules.key === key) return; showSchedules.key = key;
+  if (!schedules.length) { $("schList").innerHTML = '<div class="muted">No schedules yet. The robot can start cleaning on its own at set times.</div>'; return; }
+  $("schList").innerHTML = "";
+  for (const s of [...schedules].sort((a, b) => a.time.localeCompare(b.time))) {
+    const el = document.createElement("div"); el.className = "sch" + (s.enabled ? "" : " off");
+    const what = s.mode === "rooms" ? (s.rooms.map(roomName).filter(Boolean).join(", ") || "No rooms chosen") : "Whole map";
+    el.innerHTML = `<button class="t"></button><button class="m"><b></b><span></span></button><button class="sw" role="switch" aria-label="Schedule on or off"></button>`;
+    el.querySelector(".t").textContent = s.time;
+    el.querySelector(".m b").textContent = daysText(s.days);
+    el.querySelector(".m span").textContent = `${what}, ${s.suction}${s.passes === 2 ? ", 2 passes" : ""}`;
+    el.querySelector(".sw").setAttribute("aria-checked", s.enabled);
+    el.querySelector(".t").onclick = el.querySelector(".m").onclick = () => openSchedule(s);
+    el.querySelector(".sw").onclick = () => { cmd({cmd:"toggle_schedule", id:s.id, enabled:!s.enabled}); toast(s.enabled ? "Schedule turned off" : "Schedule turned on"); };
+    $("schList").appendChild(el);
+  }
+}
+let edSch = null;
+function openSchedule(s){
+  edSch = s ? JSON.parse(JSON.stringify(s)) : {time:"09:00", days:[0,1,2,3,4], mode:"full", rooms:[], suction:"standard", passes:1, enabled:true};
+  $("schTitle").textContent = s ? "Edit schedule" : "New schedule"; $("schDelete").hidden = !s;
+  $("schTime").value = edSch.time; renderSchEditor(); openSheet("schEdit");
+}
+function renderSchEditor(){
+  $("schDays").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", edSch.days.includes(+b.dataset.d)));
+  press($("schMode"), edSch.mode); press($("schSuction"), edSch.suction); press($("schPasses"), edSch.passes);
+  $("schRoomsField").hidden = edSch.mode !== "rooms";
+  $("schRooms").innerHTML = rooms.length ? "" : '<span class="muted">No rooms yet. Add rooms on the map first.</span>';
+  for (const r of rooms) { const b = document.createElement("button"); b.textContent = r.name; b.setAttribute("aria-pressed", edSch.rooms.includes(r.id));
+    b.onclick = () => { edSch.rooms = edSch.rooms.includes(r.id) ? edSch.rooms.filter(x => x !== r.id) : [...edSch.rooms, r.id]; renderSchEditor(); }; $("schRooms").appendChild(b); }
+}
+$("schDays").querySelectorAll("button").forEach(b => b.onclick = () => { const d = +b.dataset.d; edSch.days = edSch.days.includes(d) ? edSch.days.filter(x => x !== d) : [...edSch.days, d].sort(); renderSchEditor(); });
+$("schMode").querySelectorAll("button").forEach(b => b.onclick = () => { edSch.mode = b.dataset.v; renderSchEditor(); });
+$("schSuction").querySelectorAll("button").forEach(b => b.onclick = () => { edSch.suction = b.dataset.v; renderSchEditor(); });
+$("schPasses").querySelectorAll("button").forEach(b => b.onclick = () => { edSch.passes = +b.dataset.v; renderSchEditor(); });
+$("addSch").onclick = () => openSchedule(null);
+$("schSave").onclick = () => {
+  edSch.time = $("schTime").value || "09:00";
+  if (!edSch.days.length) return toast("Choose at least one day");
+  if (edSch.mode === "rooms" && !edSch.rooms.length) return toast("Choose at least one room");
+  if (cmd({cmd:"save_schedule", ...edSch})) { toast(`Schedule saved for ${edSch.time}`); closeSheet("schEdit"); }
+};
+$("schDelete").onclick = () => dialog({title:"Delete this schedule?", text:`${edSch.time}, ${daysText(edSch.days)}`, buttons:[
+  {label:"Cancel"}, {label:"Delete", cls:"del", fn:() => { cmd({cmd:"delete_schedule", id:edSch.id}); toast("Schedule deleted"); closeSheet("schEdit"); }}]});
+
+/* ---------------- camera ---------------- */
+let lastFrame = 0;
+function showFrame(src){ if (!camOn) return; lastFrame = Date.now(); $("camThumb").src = src; $("camThumb").hidden = false; $("thumbNone").hidden = true; $("thumbLive").textContent = "Live"; $("thumbDot").hidden = false;
+  if ($("remote").classList.contains("open")) { $("camBig").src = src; $("camBig").hidden = false; } $("camNone").style.display = "none"; $("bigLive").textContent = "Live"; $("bigDot").hidden = false; }
+setInterval(() => { if (Date.now() - lastFrame > 3000) { $("camNone").style.display = "grid"; $("camBig").hidden = true; $("camThumb").hidden = true; $("thumbNone").hidden = false; $("thumbLive").textContent = "Video"; $("thumbDot").hidden = true; $("bigLive").textContent = camOn ? "No signal" : "Camera off"; $("bigDot").hidden = true;
+    $("thumbNone").textContent = camOn ? "No video" : "Camera off"; $("camNone").textContent = camOn ? "Waiting for the camera…" : "Camera is off. Switch it on above."; } }, 1000);
+
+/* ---------------- sheets + dialog ---------------- */
+function openSheet(id){ $(id).classList.add("open"); if (id === "remote" && Date.now() - lastFrame < 3000) { $("camBig").src = $("camThumb").src; $("camBig").hidden = false; }
+  if (id === "alerts" && status && status.alerts && status.alerts.length) { seenT = Math.max(seenT, status.alerts[0].t); store.set("seenT", seenT); showAlerts(status.alerts); } }
+function closeSheet(id){ $(id).classList.remove("open"); stopJoy(); }
+document.querySelectorAll("[data-open]").forEach(b => b.onclick = () => openSheet(b.dataset.open));
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => closeSheet(b.closest(".sheet").id));
+
+function dialog({title, text = "", input = null, buttons}){
+  $("dlgTitle").textContent = title; $("dlgText").textContent = text; $("dlgText").hidden = !text;
+  const inp = $("dlgInput"); inp.hidden = input === null; inp.value = input || ""; inp.placeholder = "e.g. Corridor A";
+  $("dlgBtns").innerHTML = "";
+  for (const b of buttons) { const el = document.createElement("button"); el.textContent = b.label; if (b.cls) el.className = b.cls;
+    el.onclick = () => { if (b.fn && b.fn(inp.value.trim()) === false) return; $("dlg").classList.remove("open"); }; $("dlgBtns").appendChild(el); }
+  $("dlg").classList.add("open"); if (input !== null) setTimeout(() => inp.focus(), 50);
+}
+$("dlg").addEventListener("click", e => { if (e.target.id === "dlg") $("dlg").classList.remove("open"); });
+
+/* ---------------- map ---------------- */
+const cv = $("map"), g = cv.getContext("2d");
+let view = {x:0, y:0, s:55}, follow = true, fitted = false;
+function fitMap(){ if (!grid) return; const r = grid.info.resolution, o = grid.info.origin.position, w = grid.info.width*r, h = grid.info.height*r;
+  view.x = o.x + w/2; view.y = o.y + h/2; view.s = Math.min(cv.clientWidth/w, cv.clientHeight/h)*0.92; follow = false; draw(); }
+function setGrid(m){
+  grid = m; const w = m.info.width, h = m.info.height;
+  const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const fc = mk(), wc = mk(), fi = fc.getContext("2d").createImageData(w, h), wi = wc.getContext("2d").createImageData(w, h);
+  for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) {
+    const v = m.data[r*w+q], p = ((h-1-r)*w+q)*4;
+    if (v < 0) continue;
+    if (v >= 65) { wi.data[p] = 0x4A; wi.data[p+1] = 0x54; wi.data[p+2] = 0x68; wi.data[p+3] = 255; }
+    else { fi.data[p] = 0xD9; fi.data[p+1] = 0xE5; fi.data[p+2] = 0xFF; fi.data[p+3] = 255; }
+  }
+  fc.getContext("2d").putImageData(fi, 0, 0); wc.getContext("2d").putImageData(wi, 0, 0); floorImg = fc; wallImg = wc;
+  if (!fitted && cv.clientWidth) { fitted = true; fitMap(); }
+  $("mapTag").textContent = `Map ${(w*m.info.resolution).toFixed(0)} × ${(h*m.info.resolution).toFixed(0)} m`;
+  draw();
+}
+const pose = () => (status && status.pose) || {x:0, y:0, yaw:0};
+function centreOnRobot(){ const p = pose(); view.x = p.x; view.y = p.y; }
+const W2S = (x, y) => [cv.clientWidth/2 + (x - view.x)*view.s, cv.clientHeight/2 - (y - view.y)*view.s];
+const S2W = (sx, sy) => [view.x + (sx - cv.clientWidth/2)/view.s, view.y - (sy - cv.clientHeight/2)/view.s];
+const rectS = r => { const [a, b] = W2S(Math.min(r[0], r[2]), Math.max(r[1], r[3])), [c, d] = W2S(Math.max(r[0], r[2]), Math.min(r[1], r[3])); return [a, b, c-a, d-b]; };
+const inRect = (r, x, y) => x >= Math.min(r[0], r[2]) && x <= Math.max(r[0], r[2]) && y >= Math.min(r[1], r[3]) && y <= Math.max(r[1], r[3]);
+
+let raf = 0;
+function draw(){ if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint(); }); }
+function hexA(hex, a){ const n = parseInt(hex.slice(1), 16); return `rgba(${n>>16},${(n>>8)&255},${n&255},${a})`; }
+function paint(){
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
+  g.setTransform(dpr,0,0,dpr,0,0); g.fillStyle = "#EEF1F6"; g.fillRect(0,0,W,H);
+  const p = pose();
+  const drawImg = img => { const r = grid.info.resolution, o = grid.info.origin.position, [sx, sy] = W2S(o.x, o.y + grid.info.height*r);
+    g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, grid.info.width*r*view.s, grid.info.height*r*view.s); };
+
+  if (grid) drawImg(floorImg);
+  else { g.fillStyle = "#D5DBE5"; const step = view.s >= 30 ? 0.5 : 1, [x0, y1] = S2W(0, 0), [x1, y0] = S2W(W, H);
+    for (let x = Math.floor(x0/step)*step; x <= x1; x += step) for (let y = Math.floor(y0/step)*step; y <= y1; y += step) { const [a, b] = W2S(x, y); g.fillRect(a-1, b-1, 2, 2); } }
+
+  // rooms
+  const roomsMode = mode === "rooms" && !editing;
+  for (const r of rooms) {
+    const [x, y, w, h] = rectS(r.rect), sel = selRooms.indexOf(r.id);
+    g.fillStyle = hexA(r.color, roomsMode ? (sel >= 0 ? 0.95 : 0.35) : 0.75); g.fillRect(x, y, w, h);
+    if (roomsMode && sel >= 0) { g.strokeStyle = "#2F6BFF"; g.lineWidth = 2.5; g.strokeRect(x+1, y+1, w-2, h-2); }
+  }
+  if (grid) drawImg(wallImg);
+
+  // no-go zones
+  for (const z of nogo) {
+    const [x, y, w, h] = rectS(z.rect);
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    g.fillStyle = "rgba(240,68,58,.14)"; g.fillRect(x, y, w, h);
+    g.strokeStyle = "rgba(240,68,58,.55)"; g.lineWidth = 1.5;
+    for (let k = -h; k < w; k += 9) { g.beginPath(); g.moveTo(x+k, y+h); g.lineTo(x+k+h, y); g.stroke(); }
+    g.restore(); g.strokeStyle = "#F0443A"; g.lineWidth = 2; g.strokeRect(x, y, w, h);
+  }
+
+  // live cleaning path
+  if (trail.length > 1) {
+    g.lineJoin = g.lineCap = "round"; g.strokeStyle = "#fff"; g.lineWidth = Math.max(2, Math.min(0.12*view.s, 6));
+    g.beginPath(); trail.forEach(([x, y], i) => { const [a, b] = W2S(x, y); i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.stroke();
+    g.strokeStyle = "#9DB8F5"; g.lineWidth = 1.2; g.stroke();
+  }
+
+  // live LiDAR
+  if (scan && scan.ranges) {
+    g.fillStyle = grid ? "rgba(47,107,255,.55)" : "#4A5468";
+    for (let i = 0; i < scan.ranges.length; i++) {
+      const r = scan.ranges[i]; if (r == null || !(r > (scan.range_min||0.05)) || r > (scan.range_max||12)) continue;
+      const a = scan.angle_min + i*scan.angle_increment + p.yaw, [sx, sy] = W2S(p.x + r*Math.cos(a), p.y + r*Math.sin(a));
+      g.fillRect(sx-1.5, sy-1.5, 3, 3);
+    }
+  }
+
+  // room labels (on top of walls and path)
+  g.textAlign = "center"; g.textBaseline = "middle";
+  for (const r of rooms) {
+    const [x, y, w, h] = rectS(r.rect); if (w < 36 || h < 20) continue;
+    const sel = selRooms.indexOf(r.id), cx = x + w/2, cy = y + h/2;
+    g.font = "600 12.5px -apple-system, Segoe UI, Roboto, sans-serif";
+    const tw = g.measureText(r.name).width + 16;
+    g.fillStyle = "rgba(255,255,255,.92)"; rr(cx - tw/2, cy - 11, tw, 22, 11); g.fill();
+    g.fillStyle = "#1B1F27"; g.fillText(r.name, cx, cy + 0.5);
+    if (roomsMode && sel >= 0) { g.fillStyle = "#2F6BFF"; g.beginPath(); g.arc(cx - tw/2 - 2, cy - 12, 10, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.font = "700 11px -apple-system, Segoe UI, Roboto, sans-serif"; g.fillText(sel + 1, cx - tw/2 - 2, cy - 11.5); }
+  }
+
+  // dock at origin
+  { const [dx, dy] = W2S(0, 0); g.fillStyle = "#1FAE7A"; rr(dx-11, dy-11, 22, 22, 6); g.fill(); g.fillStyle = "#fff";
+    g.beginPath(); g.moveTo(dx+1, dy-7); g.lineTo(dx-4, dy+1); g.lineTo(dx, dy+1); g.lineTo(dx-1, dy+7); g.lineTo(dx+4, dy-1); g.lineTo(dx, dy-1); g.closePath(); g.fill(); }
+
+  // area / spot / shape being drawn
+  const outline = (r, stroke, fill) => { const [x, y, w, h] = rectS(r); g.fillStyle = fill; g.fillRect(x, y, w, h); g.setLineDash([6,4]); g.strokeStyle = stroke; g.lineWidth = 2; g.strokeRect(x, y, w, h); g.setLineDash([]); };
+  if (mode === "area" && zone && !editing) outline(zone, "#2F6BFF", "rgba(47,107,255,.15)");
+  if (mode === "spot" && spot && !editing) { outline([spot[0]-0.75, spot[1]-0.75, spot[0]+0.75, spot[1]+0.75], "#2F6BFF", "rgba(47,107,255,.15)");
+    const [cx, cy] = W2S(spot[0], spot[1]); g.fillStyle = "#2F6BFF"; g.beginPath(); g.arc(cx, cy, 5, 0, 7); g.fill(); }
+  if (drawing) outline(drawing.r, drawing.tool === "nogo" ? "#F0443A" : "#2F6BFF", drawing.tool === "nogo" ? "rgba(240,68,58,.15)" : "rgba(47,107,255,.15)");
+
+  // robot
+  const [rx, ry] = W2S(p.x, p.y), R = Math.max(0.33*view.s, 13);
+  g.save(); g.translate(rx, ry); g.rotate(-p.yaw);
+  g.shadowColor = "rgba(27,31,39,.25)"; g.shadowBlur = 6; g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, R, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = "#2F6BFF"; g.lineWidth = Math.max(2, R*0.16); g.stroke();
+  g.fillStyle = "#2F6BFF"; g.beginPath(); g.arc(0, 0, R*0.32, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(R*0.95, 0); g.lineTo(R*0.55, -R*0.28); g.lineTo(R*0.55, R*0.28); g.closePath(); g.fill();
+  g.restore();
+
+  if (!grid) $("mapTag").textContent = scan ? "No saved map yet, showing live LiDAR" : "Waiting for LiDAR…";
+}
+function rr(x, y, w, h, r){ g.beginPath(); g.moveTo(x+r, y); g.arcTo(x+w, y, x+w, y+h, r); g.arcTo(x+w, y+h, x, y+h, r); g.arcTo(x, y+h, x, y, r); g.arcTo(x, y, x+w, y, r); g.closePath(); }
+new ResizeObserver(draw).observe(cv);
+
+$("zoomIn").onclick = () => { view.s = Math.min(view.s*1.35, 400); draw(); };
+$("zoomOut").onclick = () => { view.s = Math.max(view.s/1.35, 6); draw(); };
+$("locate").onclick = () => { follow = true; if (view.s < 40) view.s = 55; centreOnRobot(); draw(); };
+$("fit").onclick = () => { if (grid) fitMap(); else { follow = true; centreOnRobot(); draw(); } };
+
+/* map gestures */
+const ptrs = new Map(); let gesture = null, drawing = null;
+cv.addEventListener("pointerdown", e => {
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; gesture = {type:"pinch", d:Math.hypot(a[0]-b[0], a[1]-b[1]), s:view.s, m:S2W((a[0]+b[0])/2, (a[1]+b[1])/2)}; drawing = null; return; }
+  const w = S2W(e.offsetX, e.offsetY);
+  if (editing && editTool) gesture = {type:"draw", w, tool:editTool};
+  else if (!editing && mode === "area") gesture = {type:"draw", w, tool:"area"};
+  else gesture = {type:"pan", sx:e.offsetX, sy:e.offsetY, vx:view.x, vy:view.y, moved:0};
+});
+cv.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId) || !gesture) return; ptrs.set(e.pointerId, [e.offsetX, e.offsetY]);
+  if (gesture.type === "pinch" && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]);
+    view.s = Math.min(400, Math.max(6, gesture.s * d / gesture.d));
+    const now = S2W((a[0]+b[0])/2, (a[1]+b[1])/2); view.x += gesture.m[0] - now[0]; view.y += gesture.m[1] - now[1]; follow = false; draw();
+  } else if (gesture.type === "pan") {
+    const dx = e.offsetX - gesture.sx, dy = e.offsetY - gesture.sy; gesture.moved = Math.max(gesture.moved, Math.hypot(dx, dy));
+    if (gesture.moved > 6) { view.x = gesture.vx - dx/view.s; view.y = gesture.vy + dy/view.s; follow = false; draw(); }
+  } else if (gesture.type === "draw") {
+    const w = S2W(e.offsetX, e.offsetY); drawing = {tool:gesture.tool, r:[gesture.w[0], gesture.w[1], w[0], w[1]]}; draw();
+  }
+});
+function endPtr(e){
+  if (!ptrs.has(e.pointerId)) return; ptrs.delete(e.pointerId);
+  if (gesture && gesture.type === "draw" && drawing) {
+    const d = drawing; drawing = null; const r = d.r.map(v => +v.toFixed(2));
+    const big = Math.abs(r[2]-r[0]) > 0.3 && Math.abs(r[3]-r[1]) > 0.3;
+    if (!big) { hint("Drag further to draw a bigger box"); }
+    else if (d.tool === "area") { zone = r; hint(`Area ${Math.abs(r[2]-r[0]).toFixed(1)} × ${Math.abs(r[3]-r[1]).toFixed(1)} m. Tap Start.`); }
+    else if (d.tool === "nogo") { cmd({cmd:"save_nogo", rect:r}); toast("No-go zone added"); }
+    else if (d.tool === "room") dialog({title:"Name this room", input:"", buttons:[{label:"Cancel"},
+      {label:"Save", cls:"ok", fn:name => { if (!name) { toast("Type a room name"); return false; } cmd({cmd:"save_room", rect:r, name}); toast(`${name} added`); }}]});
+    draw();
+  }
+  if (gesture && gesture.type === "pan" && gesture.moved <= 6) tapMap(S2W(e.offsetX, e.offsetY));
+  if (ptrs.size === 0) gesture = null;
+}
+cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", endPtr);
+
+function tapMap([x, y]){
+  if (editing) {
+    const z = nogo.find(z => inRect(z.rect, x, y));
+    if (z) return dialog({title:"No-go zone", text:"The robot will stay out of this area once navigation is running.", buttons:[{label:"Keep"}, {label:"Delete", cls:"del", fn:() => { cmd({cmd:"delete_nogo", id:z.id}); toast("No-go zone deleted"); }}]});
+    const r = rooms.find(r => inRect(r.rect, x, y));
+    if (r) return dialog({title:"Room", input:r.name, buttons:[{label:"Delete", cls:"del", fn:() => { cmd({cmd:"delete_room", id:r.id}); toast(`${r.name} deleted`); }},
+      {label:"Save", cls:"ok", fn:name => { if (!name) return false; cmd({cmd:"save_room", id:r.id, rect:r.rect, name}); toast("Room renamed"); }}]});
+    return;
+  }
+  if (mode === "rooms") {
+    const r = rooms.find(r => inRect(r.rect, x, y)); if (!r) return;
+    selRooms = selRooms.includes(r.id) ? selRooms.filter(i => i !== r.id) : [...selRooms, r.id]; showSelRooms(); draw();
+  } else if (mode === "spot") { spot = [+x.toFixed(2), +y.toFixed(2)]; hint("Spot set. Tap Start."); draw(); }
+}
+
+let hintT;
+function hint(t, keep){ $("mapHint").textContent = t; $("mapHint").classList.add("show"); clearTimeout(hintT); if (!keep) hintT = setTimeout(() => $("mapHint").classList.remove("show"), 2600); }
+
+/* edit mode */
+function setEditing(on){
+  editing = on; editTool = null; press(document.querySelector(".editbar"), "");
+  $("mapcard").classList.toggle("editing", on); $("editBtn").classList.toggle("on", on);
+  if (on) { closeSheet("settings"); hint("Choose + Room or + No-go zone, then drag on the map. Tap a room to rename or delete it.", true); }
+  else $("mapHint").classList.remove("show");
+  draw();
+}
+$("editBtn").onclick = () => setEditing(!editing);
+$("editDone").onclick = () => setEditing(false);
+$("editFromSettings").onclick = () => setEditing(true);
+document.querySelectorAll(".editbar [data-tool]").forEach(b => b.onclick = () => {
+  editTool = editTool === b.dataset.tool ? null : b.dataset.tool; press(document.querySelector(".editbar"), editTool || "");
+  if (editTool) hint(editTool === "room" ? "Drag on the map to draw the room" : "Drag on the map to mark where the robot must not go", true);
+});
+
+/* ---------------- controls ---------------- */
+function cmd(o){
+  if (!DEMO && !connected) { toast(CLOUD ? "Not connected to the cloud" : "Robot is offline"); return false; }
+  const text = typeof o === "string" ? o : JSON.stringify(o);
+  if (CLOUD && !DEMO) { if (!robotOnline) toast("Robot is offline. The command will be lost."); mq.publish(PFX() + "command", text, {qos:1}); }
+  else send({op:"publish", topic:"/app/command", msg:{data:text}});
+  if (DEMO) demoCmd(typeof o === "string" ? {cmd:o} : o);
+  if (navigator.vibrate) navigator.vibrate(30);
+  return true;
+}
+function showSelRooms(){
+  const el = $("selRooms");
+  if (mode === "full") el.textContent = "Cleans everywhere on the map";
+  else if (mode === "rooms") el.textContent = !rooms.length ? "No rooms yet. Tap the pencil on the map to add rooms." : selRooms.length ? `Cleaning order: ${selRooms.map(roomName).join(", ")}` : "Tap rooms on the map to choose them";
+  else if (mode === "area") el.textContent = zone ? "Area marked. Drag again to change it." : "Drag on the map to mark the area";
+  else el.textContent = spot ? "Cleans a 1.5 m square around the spot" : "Tap the map where you want a spot clean";
+}
+document.querySelectorAll("#modes button").forEach(b => b.onclick = () => {
+  if (editing) setEditing(false);
+  mode = b.dataset.mode; press($("modes"), mode); $("mapHint").classList.remove("show"); showSelRooms(); draw();
+});
+$("suction").querySelectorAll("button").forEach(b => b.onclick = () => { suction = b.dataset.v; press($("suction"), suction); if (status && (status.state === "cleaning" || status.state === "paused")) cmd({cmd:"set_suction", value:suction}); });
+$("passes").querySelectorAll("button").forEach(b => b.onclick = () => { passes = +b.dataset.v; press($("passes"), passes); if (status && (status.state === "cleaning" || status.state === "paused")) cmd({cmd:"set_passes", value:passes}); });
+
+function startCleaning(source, roomIds){
+  const m = roomIds ? "rooms" : mode, ids = roomIds || selRooms;
+  if (m === "rooms" && !ids.length) { hint(rooms.length ? "Tap rooms on the map first" : "Add rooms with the pencil first", true); return false; }
+  if (m === "area" && !zone) { hint("Drag on the map to mark the area first", true); return false; }
+  if (m === "spot" && !spot) { hint("Tap the map to choose a spot first", true); return false; }
+  const req = {cmd:"start_cleaning", mode:m, suction, passes};
+  if (m === "rooms") req.rooms = ids; if (m === "area") req.zone = zone; if (m === "spot") req.spot = spot;
+  if (!cmd(req)) return false;
+  toast(`${m === "rooms" ? ids.map(roomName).join(", ") : MODE_NAME[m]} started${source ? " by voice" : ""}`);
+  return true;
+}
+$("goBtn").onclick = () => {
+  const st = status && status.state;
+  if (st === "cleaning") { cmd("pause_cleaning"); toast("Paused"); }
+  else if (st === "paused") { cmd("resume_cleaning"); toast("Resumed"); }
+  else startCleaning();
+};
+$("leftBtn").onclick = () => {
+  const st = status && status.state;
+  if (st === "cleaning" || st === "paused") { cmd("stop_cleaning"); toast("Cleaning ended"); }
+  else { cmd("go_home"); toast("Returning to dock"); }
+};
+function emergencyStop(){ stopJoy(); if (cmd("stop")) { toast("Robot stopped"); if (navigator.vibrate) navigator.vibrate([90,50,90]); } }
+$("estop").onclick = emergencyStop; $("remoteStop").onclick = emergencyStop;
+
+/* ---------------- joystick ---------------- */
+const LIN = 0.25, ANG = 0.9, DEAD = 0.12;
+let joyTimer = null, joyId = null, jv = {l:0, a:0};
+const joy = $("joy"), knob = $("knob");
+const twist = (l, a) => ({linear:{x:l,y:0,z:0}, angular:{x:0,y:0,z:a}});
+function joyMove(e){
+  const r = joy.getBoundingClientRect(), R = r.width/2 - 39;
+  let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2), d = Math.hypot(dx, dy);
+  if (d > R) { dx *= R/d; dy *= R/d; }
+  knob.style.transform = `translate(${dx}px,${dy}px)`;
+  let nx = dx/R, ny = -dy/R; if (Math.abs(nx) < DEAD) nx = 0; if (Math.abs(ny) < DEAD) ny = 0;
+  jv = {l:+(ny*LIN).toFixed(3), a:+(-nx*ANG).toFixed(3)};
+  $("speed").textContent = `Speed ${jv.l.toFixed(2)} m/s, turn ${jv.a.toFixed(1)} rad/s`;
+}
+joy.addEventListener("pointerdown", e => {
+  if (remote) return;
+  e.preventDefault(); joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joy.classList.add("held"); joyMove(e);
+  const pub = () => { send({op:"publish", topic:"/app/cmd_vel", msg:twist(jv.l, jv.a)}); if (DEMO) demoDrive(jv); };
+  pub(); clearInterval(joyTimer); joyTimer = setInterval(pub, 100);
+});
+joy.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
+["pointerup","pointercancel","lostpointercapture"].forEach(t => joy.addEventListener(t, stopJoy));
+function stopJoy(){
+  if (joyTimer) { clearInterval(joyTimer); joyTimer = null; send({op:"publish", topic:"/app/cmd_vel", msg:twist(0, 0)}); }
+  joyId = null; joy.classList.remove("held"); knob.style.transform = ""; jv = {l:0, a:0};
+  $("speed").textContent = "Hold and drag to drive. Let go to stop.";
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopJoy(); });
+
+/* ---------------- voice: English, Hindi, Telugu ---------------- */
+// Checked in order; first match wins. Recognised text arrives in the script of the chosen language,
+// so every list carries English, Hindi (Latin + Devanagari) and Telugu forms.
+const RULES = [
+  ["stop_cleaning",   /(stop|end|finish)\b.*clean|clean\w*\s+(stop|band)|safa[iy]\s+(band|khatam)|सफ़?ाई\s*(बंद|खत्म)|(శుభ్రం|శుభ్రపరచ\S*|క్లీనింగ్|క్లీన్)\s*.*(ఆపు|ఆపండి|ముగించు|స్టాప్|ఆపేయి)/i],
+  ["pause_cleaning",  /\bpause\b|ruk\s+ke|thoda\s+ruko|थोड़ा\s*रुको|कुछ\s*देर\s*रुको|पॉज़?|కాసేపు\s*ఆపు|కొంచెం\s*ఆగు|పాజ్/i],
+  ["resume_cleaning", /\b(resume|continue|carry on)\b|phir\s+se|फिर\s*से|जारी\s*रखो|కొనసాగించు|మళ్ళీ\s*(ప్రారంభించు|మొదలుపెట్టు|మొదలు)|రెజ్యూమ్/i],
+  ["start_cleaning",  /(start|begin)\b.*clean|clean\w*\s+(start|shuru)|^\s*clean\s*$|safa[iy]\s+(shuru|karo)|सफ़?ाई\s*(शुरू|करो)|(शुरू|स्टार्ट)\s*करो|శుభ్రం\s*(చేయి|చెయ్యి|చేయండి|ప్రారంభించు|మొదలుపెట్టు)|శుభ్రపరచ|క్లీనింగ్\s*(స్టార్ట్|ప్రారంభించు|మొదలు)|క్లీన్\s*(చేయి|చెయ్యి)|ప్రారంభించు|స్టార్ట్/i],
+  ["go_home",         /go\s+home|come\s+back|\bdock\b|\breturn\b|wapas|vapas|ghar\s+jao|वापस|घर\s*जाओ|डॉक|ఇంటికి|వెనక్కి|డాక్|ఛార్జింగ్|చార్జింగ్/i],
+  ["stop",            /\b(stop|halt|freeze|ruko|ruk\s+jao|band\s+karo)\b|रुको|रुक\s*जाओ|बंद\s*करो|स्टॉप|ఆపు|ఆగు|ఆపండి|ఆగండి|నిలిపివేయి|నిలుపు|స్టాప్/i],
+];
+const CLEAN_WORD = /clean|saaf|saf\b|safai|साफ|सफ़?ाई|శుభ్ర|క్లీన్/i;
+const SAY = {
+  "en-IN": {start_cleaning:"Cleaning started", pause_cleaning:"Cleaning paused", resume_cleaning:"Cleaning resumed", stop_cleaning:"Cleaning finished", go_home:"Going back to the dock", stop:"Robot stopped", room:n => `Cleaning ${n}`, unknown:"Sorry, I didn't understand that", needrooms:"Choose rooms first"},
+  "hi-IN": {start_cleaning:"सफाई शुरू कर दी", pause_cleaning:"सफाई रोक दी", resume_cleaning:"सफाई फिर से शुरू", stop_cleaning:"सफाई पूरी", go_home:"डॉक पर वापस जा रहा हूँ", stop:"रोबोट रुक गया", room:n => `${n} की सफाई शुरू`, unknown:"माफ़ कीजिए, समझ नहीं आया", needrooms:"पहले कमरे चुनिए"},
+  "te-IN": {start_cleaning:"శుభ్రపరచడం ప్రారంభించాను", pause_cleaning:"కాసేపు ఆపాను", resume_cleaning:"మళ్ళీ ప్రారంభించాను", stop_cleaning:"శుభ్రపరచడం ముగించాను", go_home:"డాక్‌కు తిరిగి వెళ్తున్నాను", stop:"రోబోట్ ఆపాను", room:n => `${n} శుభ్రం చేస్తున్నాను`, unknown:"క్షమించండి, అర్థం కాలేదు", needrooms:"ముందు గదులను ఎంచుకోండి"},
+};
+const TIPS = {
+  "en-IN": "Try “start cleaning”, “pause”, “resume”, “stop cleaning”, “go home”, “stop” or “clean Corridor A”.",
+  "hi-IN": "बोलिए “सफाई शुरू करो”, “थोड़ा रुको”, “फिर से शुरू”, “सफाई बंद करो”, “वापस जाओ”, “रुको”।",
+  "te-IN": "చెప్పండి “శుభ్రం చేయి”, “కాసేపు ఆపు”, “కొనసాగించు”, “శుభ్రం ఆపు”, “ఇంటికి వెళ్ళు”, “ఆపు”.",
+};
+function speak(text){
+  if (!tts || !("speechSynthesis" in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = voiceLang;
+    const v = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-").toLowerCase().startsWith(voiceLang.slice(0, 2))); if (v) u.voice = v; speechSynthesis.speak(u); } catch {}
+}
+function interpret(text){
+  const t = text.toLowerCase();
+  const room = [...rooms].sort((a, b) => b.name.length - a.name.length).find(r => t.includes(r.name.toLowerCase()));
+  if (room && CLEAN_WORD.test(t) && !/stop|band|ఆపు|बंद/i.test(t)) return {cmd:"room", room};
+  for (const [c, re] of RULES) if (re.test(t)) return {cmd:c};
+  return null;
+}
+function runVoice(r){
+  const L = SAY[voiceLang];
+  if (r.cmd === "room") { if (startCleaning("voice", [r.room.id])) { $("vRes").textContent = `Cleaning ${r.room.name}`; speak(L.room(r.room.name)); } return; }
+  $("vRes").textContent = {stop_cleaning:"End cleaning", start_cleaning:"Start cleaning", pause_cleaning:"Pause", resume_cleaning:"Resume", go_home:"Go home", stop:"Stop robot"}[r.cmd];
+  if (r.cmd === "stop") emergencyStop();
+  else if (r.cmd === "start_cleaning") { if (!startCleaning("voice")) { speak(L.needrooms); return; } }
+  else cmd(r.cmd);
+  speak(L[r.cmd]);
+}
+function setLang(v){ voiceLang = v; store.set("lang", v); press($("langSeg"), v); press($("vLangs"), v); $("vTips").textContent = TIPS[v]; $("voiceHelp").textContent = TIPS[v]; }
+$("langSeg").querySelectorAll("button").forEach(b => b.onclick = () => setLang(b.dataset.v));
+$("vLangs").querySelectorAll("button").forEach(b => b.onclick = () => { setLang(b.dataset.v); if (rec && listening) rec.abort(); setTimeout(listen, 250); });
+function ttsUI(){ $("ttsSw").setAttribute("aria-checked", tts); }
+$("ttsSw").onclick = () => { tts = !tts; store.set("tts", tts); ttsUI(); };
+
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, closeT;
+function voiceUI(open){ $("voice").classList.toggle("open", open); }
+function listen(){
+  clearTimeout(closeT); voiceUI(true);
+  if (!SR) { $("vHeard").textContent = "Voice not available"; $("vRes").textContent = "Open this page in Chrome over https"; return; }
+  if (listening) return;
+  rec = new SR(); rec.lang = voiceLang; rec.interimResults = true; rec.maxAlternatives = 3;
+  rec.onstart = () => { listening = true; $("voice").classList.add("listening"); $("vHeard").textContent = {"en-IN":"Listening…","hi-IN":"सुन रहा हूँ…","te-IN":"వింటున్నాను…"}[voiceLang]; $("vRes").textContent = ""; };
+  rec.onend = () => { listening = false; $("voice").classList.remove("listening"); closeT = setTimeout(() => { if (!listening) voiceUI(false); }, 3500); };
+  rec.onerror = e => { $("vRes").textContent = e.error === "not-allowed" ? "Allow the microphone for this site in Chrome" : e.error === "network" ? "Voice needs mobile data on the phone" : e.error === "no-speech" ? "Didn't hear anything. Tap Speak again." : e.error === "language-not-supported" ? "This phone can't recognise that language yet. Install it in Google voice settings." : `Voice error: ${e.error}`; };
+  rec.onresult = e => {
+    const res = e.results[e.results.length-1]; $("vHeard").textContent = `“${res[0].transcript.trim()}”`;
+    if (!res.isFinal) return;
+    let r = null; for (const alt of res) { r = interpret(alt.transcript); if (r) break; }
+    if (r) runVoice(r); else { $("vRes").textContent = "Not a command I know"; speak(SAY[voiceLang].unknown); }
+  };
+  try { rec.start(); } catch {}
+}
+$("micBtn").onclick = listen; $("vAgain").onclick = listen;
+$("vClose").onclick = () => { if (rec && listening) rec.abort(); voiceUI(false); };
+
+/* ---------------- demo mode (open with ?demo) ---------------- */
+let D = null;
+function demoStart(){
+  connected = true; setOnline(true);
+  const now = Date.now()/1000;
+  D = {x:1.4, y:1.2, yaw:0, v:0, w:0, state:"idle", sess:null, seq:0, hist:[
+    {start:now-86400, duration_s:1520, area_m2:21.4, mode:"full", suction:"standard", result:"completed", source:"schedule"},
+    {start:now-172800, duration_s:610, area_m2:6.2, mode:"rooms", rooms:["Lab 2"], suction:"turbo", result:"stopped"}],
+    acc:{side_brush:41, main_brush:41, filter:139}, set:{mode:"full", suction:"standard", passes:1},
+    rooms:[{id:"r1", name:"Corridor A", rect:[0.2,0.2,4.8,2.2], color:"#FFD9A8"}, {id:"r2", name:"Lab 2", rect:[0.2,2.2,4.8,5.8], color:"#C9F0D6"}, {id:"r3", name:"Library", rect:[5.1,0.2,9.8,5.8], color:"#D8CCFF"}],
+    nogo:[{id:"n1", rect:[7.0,4.2,8.6,5.2]}],
+    sched:[{id:"s1", time:"08:30", days:[0,1,2,3,4], enabled:true, mode:"full", rooms:[], suction:"standard", passes:1},
+           {id:"s2", time:"17:45", days:[5], enabled:false, mode:"rooms", rooms:["r1","r3"], suction:"turbo", passes:2}],
+    alerts:[{id:1, t:now-3600, level:"info", code:"x", text:"Scheduled cleaning started (08:30)"}]};
+  const res = 0.05, gw = 200, gh = 120, data = new Array(gw*gh).fill(-1);
+  const wall = (x, y) => (x < 0.15 || y < 0.15 || x > 9.85 || y > 5.85) || (x > 4.9 && x < 5.1 && (y < 2.2 || y > 3.4)) || (x > 7.2 && x < 8.4 && y > 4.4 && y < 5.0) || (x > 2 && x < 2.6 && y > 3.6 && y < 4.2);
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) data[r*gw+c] = wall(c*res, r*res) ? 100 : 0;
+  D.wall = wall; setGrid({info:{width:gw, height:gh, resolution:res, origin:{position:{x:0, y:0}}}, data});
+  const path = []; for (let i = 0; i < 9; i++) { const y = 0.6 + i*0.55; path.push(i%2 ? [4.3, y] : [0.6, y]); path.push(i%2 ? [0.6, y] : [4.3, y]); }
+  D.path = path; D.pi = 0;
+  setInterval(demoTick, 200);
+}
+function demoAlert(level, text){ D.alerts.unshift({id:++D.seq, t:Date.now()/1000, level, code:"d", text}); D.alerts.length = Math.min(D.alerts.length, 20); }
+function demoTick(){
+  const dt = 0.2;
+  if (D.state === "cleaning" && !D.manual) {
+    const t = D.path[D.pi % D.path.length], dx = t[0]-D.x, dy = t[1]-D.y, d = Math.hypot(dx, dy);
+    let e = Math.atan2(dy, dx) - D.yaw; e = Math.atan2(Math.sin(e), Math.cos(e));
+    if (d < 0.08) D.pi++; else if (Math.abs(e) > 0.15) D.yaw += Math.sign(e)*Math.min(Math.abs(e), 1.6*dt);
+    else { const s = Math.min(0.3*dt, d); D.x += s*Math.cos(D.yaw); D.y += s*Math.sin(D.yaw); D.sess.dist += s; }
+    D.sess.t += dt;
+  }
+  if (D.manual && Date.now() - D.manual > 500) { D.manual = 0; D.v = D.w = 0; }
+  if (D.manual) { D.yaw += D.w*dt; D.x += D.v*Math.cos(D.yaw)*dt; D.y += D.v*Math.sin(D.yaw)*dt; }
+  const ranges = [], n = 360;
+  for (let i = 0; i < n; i++) { const a = -Math.PI + i*2*Math.PI/n + D.yaw; let r = 0.1; while (r < 9 && !D.wall(D.x + r*Math.cos(a), D.y + r*Math.sin(a))) r += 0.05; ranges.push(r < 9 ? r : null); }
+  onTopic("/scan", {angle_min:-Math.PI, angle_increment:2*Math.PI/n, range_min:0.15, range_max:12, ranges});
+  const us = a => { let r = 0.3; while (r < 4.3 && !D.wall(D.x + r*Math.cos(D.yaw+a), D.y + r*Math.sin(D.yaw+a))) r += 0.02; return r < 4.3 ? +(r-0.3).toFixed(2) : null; };
+  const u = {front_left:us(0.5), front_center:us(0), front_right:us(-0.5), rear:us(Math.PI)};
+  const near = Object.entries(u).filter(([, v]) => v != null && v < 0.25);
+  if (near.length && (D.state === "cleaning" || D.manual) && Date.now() - (D.lastObs||0) > 30000) { D.lastObs = Date.now(); demoAlert("warn", `Obstacle ${near[0][1].toFixed(2)} m away (${near[0][0].replace("_", " ")})`); }
+  showStatus({state:D.state, moving:!!D.manual, settings:D.set, battery:null, clock:new Date().toTimeString().slice(0, 5),
+    session: D.sess ? {elapsed_s:Math.round(D.sess.t), area_m2:+(D.sess.dist*0.45).toFixed(1), mode:D.set.mode, rooms:D.sess.rooms} : null,
+    sensors:{lidar:true, camera:false, ultrasonic:true, imu:true}, ultrasonic:u,
+    pose:{frame:"map", x:D.x, y:D.y, yaw:D.yaw}, history:D.hist, accessory_hours:D.acc,
+    rooms:D.rooms, nogo:D.nogo, schedules:D.sched, alerts:D.alerts});
+}
+function demoDrive(j){ D.v = j.l; D.w = j.a; D.manual = Date.now(); if (D.state === "stopped") D.state = "idle"; }
+function demoCmd(o){
+  const end = r => { if (D.sess) { D.hist.unshift({start:D.sess.start, duration_s:Math.round(D.sess.t), area_m2:+(D.sess.dist*0.45).toFixed(1), mode:D.set.mode, rooms:D.sess.rooms, suction:D.set.suction, result:r}); D.sess = null; } };
+  const up = (list, item) => { const i = list.findIndex(x => x.id === item.id); i >= 0 ? list[i] = item : list.push(item); };
+  const id = () => Math.random().toString(16).slice(2, 10);
+  switch (o.cmd) {
+    case "start_cleaning": D.set = {mode:o.mode, suction:o.suction, passes:o.passes}; D.sess = {start:Date.now()/1000, t:0, dist:0, rooms:(o.rooms||[]).map(i => (D.rooms.find(r => r.id === i)||{}).name)}; D.state = "cleaning"; break;
+    case "pause_cleaning": D.state = "paused"; break;
+    case "resume_cleaning": D.state = "cleaning"; break;
+    case "stop_cleaning": end("completed"); D.state = "idle"; break;
+    case "go_home": end("sent home"); D.state = "going_home"; break;
+    case "stop": end("stopped"); D.state = "stopped"; D.v = D.w = 0; break;
+    case "set_suction": D.set.suction = o.value; break;
+    case "reset_accessory": D.acc[o.value] = 0; break;
+    case "save_room": { const old = D.rooms.find(r => r.id === o.id); up(D.rooms, {id:o.id || id(), name:o.name, rect:o.rect, color:old ? old.color : ["#FFC9D6","#C6E8FF","#F3F0A6","#BFEDE8"][D.rooms.length % 4]}); break; }
+    case "delete_room": D.rooms = D.rooms.filter(r => r.id !== o.id); break;
+    case "save_nogo": up(D.nogo, {id:o.id || id(), rect:o.rect}); break;
+    case "delete_nogo": D.nogo = D.nogo.filter(z => z.id !== o.id); break;
+    case "save_schedule": { const s = {...o, id:o.id || id()}; delete s.cmd; up(D.sched, s); break; }
+    case "delete_schedule": D.sched = D.sched.filter(s => s.id !== o.id); break;
+    case "toggle_schedule": D.sched.forEach(s => { if (s.id === o.id) s.enabled = o.enabled; }); break;
+    case "clear_alerts": D.alerts = []; break;
+  }
+}
+
+async function detectMode(){
+  if (CLOUD) remote = true;
+  else if (DEMO) remote = QS.has("remote");
+  else { try { const r = await fetch("/mode.json", {cache:"no-store"}); remote = !!(await r.json()).remote; } catch {} }
+  document.body.classList.toggle("remote", remote);
+  $("remoteLabel").textContent = remote ? "Video" : "Remote";
+  $("remoteTitle").textContent = remote ? "Live video" : "Live video and remote";
+}
+setLang(voiceLang); ttsUI(); notifUI(); showSelRooms(); camUI(); cloudUI();
+detectMode().then(connect);
+</script>
+</body>
+</html>
