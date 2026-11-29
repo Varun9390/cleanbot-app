@@ -426,6 +426,7 @@ body.remote .remote-note svg{color:var(--blue);margin-top:2px}
       <div class="row">Rooms <span id="roomCount">0</span></div>
       <div class="row">No-go zones <span id="nogoCount">0</span></div>
       <button class="addbtn" id="editFromSettings">Edit rooms and no-go zones</button>
+      <button class="addbtn" id="setDock">Set the dock to where the robot is now</button>
     </div>
     <div class="card">
       <h3>Voice commands</h3>
@@ -558,6 +559,7 @@ const store = {get(k, d){ try { const v = localStorage.getItem("cb_"+k); return 
 let ws = null, connected = false, status = null, remote = false;
 let mq = null, robotOnline = false, lastStatusAt = 0;
 let scan = null, grid = null, floorImg = null, wallImg = null;
+const roomLayer = document.createElement("canvas");
 let mode = "full", suction = "standard", passes = 1, zone = null, spot = null;
 let rooms = [], nogo = [], schedules = [], selRooms = [];
 let editing = false, editTool = null;
@@ -691,7 +693,8 @@ const HERO = {
   cleaning:   ["Cleaning",          "", "Cleaning", "cleaning"],
   paused:     ["Paused",            "Tap Resume to carry on, or End to finish", "Paused", "paused"],
   stopped:    ["Stopped",           "Stopped from the app. Start a task or drive to continue.", "Stopped", "stopped"],
-  going_home: ["Returning to dock", "Docking needs a saved map, coming with navigation", "Going home", "going_home"],
+  going_home: ["Returning to dock", "Driving back to the dock", "Going home", "going_home"],
+  navigating: ["On the way",        "Driving to the point you chose", "Moving", "going_home"],
   offline:    ["Robot offline",     "Join the robot's Wi-Fi and keep this page open", "Offline", "offline"],
 };
 function setHero(state, sub){
@@ -708,8 +711,10 @@ function showStatus(s){
   let sub = "";
   if (st === "cleaning") {
     const where = set.mode === "rooms" && sess && sess.rooms && sess.rooms.length ? sess.rooms.join(", ") : MODE_NAME[set.mode] || "Cleaning";
-    sub = `${where}, ${set.suction} suction${set.passes === 2 ? ", 2 passes" : ""}. Cleaning motors not fitted yet.`;
+    const pr = s.nav && s.nav.progress;
+    sub = `${where}, ${set.suction} suction${set.passes === 2 ? ", 2 passes" : ""}${pr ? `. Point ${pr[0]} of ${pr[1]}` : ""}`;
   }
+  if (st === "navigating" && s.nav && s.nav.label) sub = `Driving to ${s.nav.label}`;
   if (s.moving) sub = "Driving under remote control";
   if (CLOUD && !DEMO && !robotOnline) setHero("offline", "The robot isn't connected to the cloud. Showing its last known status.");
   else setHero(st, sub);
@@ -720,13 +725,13 @@ function showStatus(s){
   $("stArea").innerHTML = `${((sess ? sess.area_m2 : last ? last.area_m2 : 0) || 0).toFixed(1)}<small>m²</small>`;
   $("stTime").textContent = mmss(sess ? sess.elapsed_s : last ? last.duration_s : 0);
 
-  const active = st === "cleaning" || st === "paused";
+  const active = st === "cleaning" || st === "paused", trip = st === "navigating" || st === "going_home";
   $("goBtn").classList.toggle("pause", st === "cleaning");
   $("goIcon").innerHTML = st === "cleaning" ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>' : '<path d="M8 5v14l11-7z"/>';
   $("goLabel").textContent = st === "cleaning" ? "Pause" : st === "paused" ? "Resume" : "Start";
   $("goBtn").setAttribute("aria-label", $("goLabel").textContent);
-  $("leftLabel").textContent = active ? "End" : "Dock";
-  $("leftIcon").innerHTML = active ? '<svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>';
+  $("leftLabel").textContent = active ? "End" : trip ? "Stop" : "Dock";
+  $("leftIcon").innerHTML = active || trip ? '<svg class="i" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>' : '<svg class="i" viewBox="0 0 24 24"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>';
   if (active && set.suction && set.suction !== suction) { suction = set.suction; press($("suction"), suction); }
 
   if (s.pose) {
@@ -918,6 +923,24 @@ const cv = $("map"), g = cv.getContext("2d");
 let view = {x:0, y:0, s:55}, follow = true, fitted = false;
 function fitMap(){ if (!grid) return; const r = grid.info.resolution, o = grid.info.origin.position, w = grid.info.width*r, h = grid.info.height*r;
   view.x = o.x + w/2; view.y = o.y + h/2; view.s = Math.min(cv.clientWidth/w, cv.clientHeight/h)*0.92; follow = false; draw(); }
+// Smooth a map layer: enlarge, blur, re-threshold. Fills 1-cell gaps, drops lone noise dots, rounds edges.
+function smoothLayer(m, test, R, thr, rgb){
+  const w = m.info.width, h = m.info.height, K = Math.max(2, Math.min(8, Math.floor(2400/Math.max(w, h)))), W = w*K, H = h*K;
+  let a = new Float32Array(W*H), b = new Float32Array(W*H);
+  for (let r = 0; r < h; r++) for (let q = 0; q < w; q++) { if (!test(m.data[r*w+q])) continue;
+    const y0 = (h-1-r)*K, x0 = q*K; for (let y = y0; y < y0+K; y++) a.fill(1, y*W+x0, y*W+x0+K); }
+  const rad = Math.max(1, Math.round(R*K)), n = 2*rad+1;
+  const pass = (src, dst, len, lines, step, lineStep) => {
+    for (let l = 0; l < lines; l++) { const o = l*lineStep, at = i => src[o + Math.min(len-1, Math.max(0, i))*step];
+      let s = 0; for (let i = -rad; i <= rad; i++) s += at(i);
+      for (let i = 0; i < len; i++) { dst[o + i*step] = s/n; s += at(i+rad+1) - at(i-rad); } } };
+  for (let k = 0; k < 2; k++) { pass(a, b, W, H, 1, W); pass(b, a, H, W, W, 1); }
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const ctx = c.getContext("2d"), img = ctx.createImageData(W, H), d = img.data;
+  for (let i = 0; i < W*H; i++) { const v = Math.min(1, Math.max(0, (a[i] - thr)/0.06 + 0.5)); if (!v) continue;
+    d[i*4] = rgb[0]; d[i*4+1] = rgb[1]; d[i*4+2] = rgb[2]; d[i*4+3] = Math.round(v*255); }
+  ctx.putImageData(img, 0, 0); return c;
+}
 function setGrid(m){
   grid = m; const w = m.info.width, h = m.info.height;
   const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -929,11 +952,14 @@ function setGrid(m){
     else { fi.data[p] = 0xD9; fi.data[p+1] = 0xE5; fi.data[p+2] = 0xFF; fi.data[p+3] = 255; }
   }
   fc.getContext("2d").putImageData(fi, 0, 0); wc.getContext("2d").putImageData(wi, 0, 0); floorImg = fc; wallImg = wc;
+  floorImg = smoothLayer(m, v => v >= 0 && v < 65, 0.8, 0.45, [0xDC, 0xE6, 0xFA]);
+  wallImg  = smoothLayer(m, v => v >= 65,           0.75, 0.33, [0x43, 0x4C, 0x5E]);
   if (!fitted && cv.clientWidth) { fitted = true; fitMap(); }
   $("mapTag").textContent = `Map ${(w*m.info.resolution).toFixed(0)} × ${(h*m.info.resolution).toFixed(0)} m`;
   draw();
 }
 const pose = () => (status && status.pose) || {x:0, y:0, yaw:0};
+let goal = null;   // last tapped go-to point, until the robot reports its own target
 function centreOnRobot(){ const p = pose(); view.x = p.x; view.y = p.y; }
 const W2S = (x, y) => [cv.clientWidth/2 + (x - view.x)*view.s, cv.clientHeight/2 - (y - view.y)*view.s];
 const S2W = (sx, sy) => [view.x + (sx - cv.clientWidth/2)/view.s, view.y - (sy - cv.clientHeight/2)/view.s];
@@ -947,23 +973,39 @@ function paint(){
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
   if (!W) return;
   if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)) { cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr); }
-  g.setTransform(dpr,0,0,dpr,0,0); g.fillStyle = "#EEF1F6"; g.fillRect(0,0,W,H);
+  g.setTransform(dpr,0,0,dpr,0,0); g.fillStyle = "#EDF0F5"; g.fillRect(0,0,W,H);
   const p = pose();
-  const drawImg = img => { const r = grid.info.resolution, o = grid.info.origin.position, [sx, sy] = W2S(o.x, o.y + grid.info.height*r);
-    g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, grid.info.width*r*view.s, grid.info.height*r*view.s); };
+  const drawImg = (img, ctx = g, smooth = false) => { const r = grid.info.resolution, o = grid.info.origin.position, [sx, sy] = W2S(o.x, o.y + grid.info.height*r);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, grid.info.width*r*view.s, grid.info.height*r*view.s); };
 
-  if (grid) drawImg(floorImg);
+  if (grid) drawImg(floorImg, g, true);
   else { g.fillStyle = "#D5DBE5"; const step = view.s >= 30 ? 0.5 : 1, [x0, y1] = S2W(0, 0), [x1, y0] = S2W(W, H);
     for (let x = Math.floor(x0/step)*step; x <= x1; x += step) for (let y = Math.floor(y0/step)*step; y <= y1; y += step) { const [a, b] = W2S(x, y); g.fillRect(a-1, b-1, 2, 2); } }
 
   // rooms
   const roomsMode = mode === "rooms" && !editing;
-  for (const r of rooms) {
-    const [x, y, w, h] = rectS(r.rect), sel = selRooms.indexOf(r.id);
-    g.fillStyle = hexA(r.color, roomsMode ? (sel >= 0 ? 0.95 : 0.35) : 0.75); g.fillRect(x, y, w, h);
-    if (roomsMode && sel >= 0) { g.strokeStyle = "#2F6BFF"; g.lineWidth = 2.5; g.strokeRect(x+1, y+1, w-2, h-2); }
+  if (rooms.length) {
+    const useLayer = !!grid && !editing;
+    let ctx = g;
+    if (useLayer) {
+      if (roomLayer.width !== cv.width || roomLayer.height !== cv.height) { roomLayer.width = cv.width; roomLayer.height = cv.height; }
+      ctx = roomLayer.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.globalCompositeOperation = "source-over"; ctx.clearRect(0, 0, W, H);
+    }
+    for (const r of rooms) {
+      const [x, y, w, h] = rectS(r.rect), sel = selRooms.indexOf(r.id);
+      ctx.fillStyle = hexA(r.color, roomsMode ? (sel >= 0 ? 0.95 : 0.4) : 0.85); ctx.fillRect(x, y, w, h);
+    }
+    if (useLayer) {
+      ctx.globalCompositeOperation = "destination-in"; drawImg(floorImg, ctx, true); ctx.globalCompositeOperation = "source-over";
+      g.save(); g.setTransform(1,0,0,1,0,0); g.drawImage(roomLayer, 0, 0); g.restore();
+    }
+    if (roomsMode) for (const r of rooms) if (selRooms.includes(r.id)) {
+      const [x, y, w, h] = rectS(r.rect); g.setLineDash([6, 4]); g.strokeStyle = "#2F6BFF"; g.lineWidth = 2; g.strokeRect(x+1, y+1, w-2, h-2); g.setLineDash([]); }
   }
-  if (grid) drawImg(wallImg);
+  // walls with a soft shadow
+  if (grid) { g.save(); g.shadowColor = "rgba(27,31,39,.25)"; g.shadowBlur = Math.min(8, 0.05*view.s + 2); g.shadowOffsetY = 1.5;
+    drawImg(wallImg); g.restore(); }
 
   // no-go zones
   for (const z of nogo) {
@@ -984,11 +1026,11 @@ function paint(){
 
   // live LiDAR
   if (scan && scan.ranges) {
-    g.fillStyle = grid ? "rgba(47,107,255,.55)" : "#4A5468";
+    g.fillStyle = grid ? "rgba(47,107,255,.35)" : "#4A5468";
     for (let i = 0; i < scan.ranges.length; i++) {
       const r = scan.ranges[i]; if (r == null || !(r > (scan.range_min||0.05)) || r > (scan.range_max||12)) continue;
       const a = scan.angle_min + i*scan.angle_increment + p.yaw, [sx, sy] = W2S(p.x + r*Math.cos(a), p.y + r*Math.sin(a));
-      g.fillRect(sx-1.5, sy-1.5, 3, 3);
+      if (grid) g.fillRect(sx-1, sy-1, 2, 2); else g.fillRect(sx-1.5, sy-1.5, 3, 3);
     }
   }
 
@@ -1005,8 +1047,20 @@ function paint(){
       g.fillStyle = "#fff"; g.font = "700 11px -apple-system, Segoe UI, Roboto, sans-serif"; g.fillText(sel + 1, cx - tw/2 - 2, cy - 11.5); }
   }
 
-  // dock at origin
-  { const [dx, dy] = W2S(0, 0); g.fillStyle = "#1FAE7A"; rr(dx-11, dy-11, 22, 22, 6); g.fill(); g.fillStyle = "#fff";
+  // planned route and current target
+  const nav = status && status.nav;
+  if (nav && nav.route && nav.route.length) {
+    g.setLineDash([5, 5]); g.strokeStyle = "rgba(47,107,255,.7)"; g.lineWidth = 2; g.beginPath();
+    const [px, py] = W2S(p.x, p.y); g.moveTo(px, py);
+    nav.route.forEach(([x, y]) => { const [a, b] = W2S(x, y); g.lineTo(a, b); }); g.stroke(); g.setLineDash([]);
+  }
+  const tgt = nav && nav.target ? nav.target : (status && status.state === "navigating" ? goal : null);
+  if (tgt) { const [tx, ty] = W2S(tgt[0], tgt[1]);
+    g.fillStyle = "#2F6BFF"; g.beginPath(); g.arc(tx, ty - 14, 8, Math.PI*0.85, Math.PI*2.15); g.lineTo(tx, ty); g.closePath(); g.fill();
+    g.fillStyle = "#fff"; g.beginPath(); g.arc(tx, ty - 14, 3.2, 0, 7); g.fill(); }
+
+  // dock
+  { const hm = (status && status.home) || [0, 0], [dx, dy] = W2S(hm[0], hm[1]); g.fillStyle = "#1FAE7A"; rr(dx-11, dy-11, 22, 22, 6); g.fill(); g.fillStyle = "#fff";
     g.beginPath(); g.moveTo(dx+1, dy-7); g.lineTo(dx-4, dy+1); g.lineTo(dx, dy+1); g.lineTo(dx-1, dy+7); g.lineTo(dx+4, dy-1); g.lineTo(dx, dy-1); g.closePath(); g.fill(); }
 
   // area / spot / shape being drawn
@@ -1088,6 +1142,13 @@ function tapMap([x, y]){
     const r = rooms.find(r => inRect(r.rect, x, y)); if (!r) return;
     selRooms = selRooms.includes(r.id) ? selRooms.filter(i => i !== r.id) : [...selRooms, r.id]; showSelRooms(); draw();
   } else if (mode === "spot") { spot = [+x.toFixed(2), +y.toFixed(2)]; hint("Spot set. Tap Start."); draw(); }
+  else if (mode === "full") {
+    if (status && (status.state === "cleaning" || status.state === "paused")) return hint("End the clean first to send the robot somewhere");
+    const r = rooms.find(r => inRect(r.rect, x, y)), btn = [{label:"Cancel"}];
+    if (r) btn.push({label:`Go to ${r.name}`, fn:() => { cmd({cmd:"go_room", id:r.id}); toast(`Going to ${r.name}`); }});
+    btn.push({label:"Go here", cls:"ok", fn:() => { goal = [x, y]; cmd({cmd:"go_to", x:+x.toFixed(2), y:+y.toFixed(2)}); toast("On the way"); draw(); }});
+    dialog({title:"Send the robot here?", text:"It plans a path and drives there by itself, going around obstacles.", buttons:btn});
+  }
 }
 
 let hintT;
@@ -1121,7 +1182,7 @@ function cmd(o){
 }
 function showSelRooms(){
   const el = $("selRooms");
-  if (mode === "full") el.textContent = "Cleans everywhere on the map";
+  if (mode === "full") el.textContent = "Cleans everywhere on the map. Tap the map to send the robot somewhere.";
   else if (mode === "rooms") el.textContent = !rooms.length ? "No rooms yet. Tap the pencil on the map to add rooms." : selRooms.length ? `Cleaning order: ${selRooms.map(roomName).join(", ")}` : "Tap rooms on the map to choose them";
   else if (mode === "area") el.textContent = zone ? "Area marked. Drag again to change it." : "Drag on the map to mark the area";
   else el.textContent = spot ? "Cleans a 1.5 m square around the spot" : "Tap the map where you want a spot clean";
@@ -1153,8 +1214,11 @@ $("goBtn").onclick = () => {
 $("leftBtn").onclick = () => {
   const st = status && status.state;
   if (st === "cleaning" || st === "paused") { cmd("stop_cleaning"); toast("Cleaning ended"); }
+  else if (st === "navigating" || st === "going_home") { cmd("stop"); toast("Stopped"); }
   else { cmd("go_home"); toast("Returning to dock"); }
 };
+$("setDock").onclick = () => dialog({title:"Set the dock here?", text:"The robot's current spot on the map becomes its dock. Dock and finished cleans will return here.",
+  buttons:[{label:"Cancel"}, {label:"Set dock", cls:"ok", fn:() => { cmd("set_home"); toast("Dock saved"); }}]});
 function emergencyStop(){ stopJoy(); if (cmd("stop")) { toast("Robot stopped"); if (navigator.vibrate) navigator.vibrate([90,50,90]); } }
 $("estop").onclick = emergencyStop; $("remoteStop").onclick = emergencyStop;
 
@@ -1316,6 +1380,8 @@ function demoCmd(o){
     case "resume_cleaning": D.state = "cleaning"; break;
     case "stop_cleaning": end("completed"); D.state = "idle"; break;
     case "go_home": end("sent home"); D.state = "going_home"; break;
+    case "go_to": case "go_room": D.state = "navigating"; setTimeout(() => { if (D.state === "navigating") D.state = "idle"; }, 4000); break;
+    case "set_home": break;
     case "stop": end("stopped"); D.state = "stopped"; D.v = D.w = 0; break;
     case "set_suction": D.set.suction = o.value; break;
     case "reset_accessory": D.acc[o.value] = 0; break;
